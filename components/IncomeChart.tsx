@@ -1,7 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { ProCard } from '@ant-design/pro-components'
-import { Button, Space } from 'antd'
+import { Button } from 'antd'
 import {
   Bar,
   XAxis,
@@ -52,11 +51,12 @@ export default function IncomeChart({ trend }: Props) {
   }
 
   return (
-    <ProCard
-      title={null}
-      style={{ marginBottom: 16 }}
-      extra={
-        <Space size={4}>
+    <div>
+      <div className="bar" style={{ marginTop: 0 }}>
+        <p className="hint" style={{ margin: 0 }}>
+          {data[startIndex]?.date} 至 {data[endIndex]?.date} · 空白日期无同步记录，未推定为零收入
+        </p>
+        <div className="range-tabs">
           {PRESETS.map((p) => (
             <Button
               key={p.label}
@@ -71,24 +71,29 @@ export default function IncomeChart({ trend }: Props) {
                     : 'text'
               }
               onClick={() => applyPreset(p.days)}
-              style={{ fontSize: 12, padding: '0 8px' }}
             >
               {p.label}
             </Button>
           ))}
-        </Space>
-      }
-    >
-      <p className="hint">
-        {data[startIndex]?.date} 至 {data[endIndex]?.date} · 空白日期无同步记录，未推定为零收入
-      </p>
+        </div>
+      </div>
       <ResponsiveContainer width="100%" height={260}>
         <ComposedChart data={data} barCategoryGap="30%">
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-          <XAxis dataKey="date" tick={{ fill: '#a8b7c6', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <defs>
+            <linearGradient id="income-bar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#69dfb9" stopOpacity={0.95} />
+              <stop offset="1" stopColor="#69dfb9" stopOpacity={0.3} />
+            </linearGradient>
+            <linearGradient id="actual-bar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#f6c86a" stopOpacity={0.95} />
+              <stop offset="1" stopColor="#f6c86a" stopOpacity={0.3} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} stroke="rgba(148,172,196,0.1)" />
+          <XAxis dataKey="date" tick={{ fill: '#7b8da0', fontSize: 11 }} axisLine={false} tickLine={false} />
           <YAxis
             yAxisId="left"
-            tick={{ fill: '#a8b7c6', fontSize: 11 }}
+            tick={{ fill: '#7b8da0', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(v) => `¥${v}`}
@@ -96,32 +101,48 @@ export default function IncomeChart({ trend }: Props) {
           <YAxis
             yAxisId="right"
             orientation="right"
-            tick={{ fill: '#a8b7c6', fontSize: 11 }}
+            tick={{ fill: '#7b8da0', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
+            cursor={{ fill: 'rgba(148,172,196,0.06)' }}
             contentStyle={{
-              background: '#1f1f1f',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 8,
-              color: 'rgba(255,255,255,0.85)',
+              background: '#1b2632',
+              border: '1px solid rgba(148,172,196,0.22)',
+              borderRadius: 10,
+              boxShadow: '0 12px 30px rgba(0,0,0,0.45)',
+              color: '#e3eaf1',
               fontSize: 12,
             }}
+            labelStyle={{ color: '#a8b7c6', marginBottom: 4 }}
             formatter={(v, name) => [name === '笔数' ? `${v} 笔` : `¥${v}`, name as string]}
           />
-          <Legend wrapperStyle={{ fontSize: 12, color: '#a8b7c6' }} />
-          <Bar yAxisId="left" dataKey="租金收入" fill="#52c41a" radius={[3, 3, 0, 0]} />
-          <Bar yAxisId="left" dataKey="实际到手" fill="#faad14" radius={[3, 3, 0, 0]} />
-          <Line yAxisId="right" type="monotone" dataKey="笔数" stroke="#1677ff" strokeWidth={2} dot={false} />
+          <Legend
+            iconType="circle"
+            iconSize={8}
+            wrapperStyle={{ fontSize: 12, paddingTop: 6 }}
+            formatter={(value) => <span style={{ color: '#a8b7c6' }}>{value}</span>}
+          />
+          <Bar yAxisId="left" dataKey="租金收入" fill="url(#income-bar)" radius={[4, 4, 0, 0]} maxBarSize={16} />
+          <Bar yAxisId="left" dataKey="实际到手" fill="url(#actual-bar)" radius={[4, 4, 0, 0]} maxBarSize={16} />
+          <Line
+            yAxisId="right"
+            type="monotone"
+            dataKey="笔数"
+            stroke="#7ab6ff"
+            strokeWidth={2}
+            dot={false}
+            activeDot={{ r: 4, strokeWidth: 0 }}
+          />
           <Brush
             dataKey="date"
             startIndex={startIndex}
             endIndex={endIndex}
             height={24}
-            stroke="rgba(255,255,255,0.15)"
-            fill="rgba(255,255,255,0.04)"
-            travellerWidth={6}
+            stroke="rgba(148,172,196,0.3)"
+            fill="rgba(148,172,196,0.04)"
+            travellerWidth={8}
             onChange={({ startIndex: s, endIndex: e }) => {
               if (s !== undefined && e !== undefined) {
                 setBrushRange({ startIndex: s, endIndex: e })
@@ -131,6 +152,6 @@ export default function IncomeChart({ trend }: Props) {
           />
         </ComposedChart>
       </ResponsiveContainer>
-    </ProCard>
+    </div>
   )
 }

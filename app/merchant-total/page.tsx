@@ -1,7 +1,6 @@
 'use client'
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
-  Typography,
   Button,
   Space,
   Spin,
@@ -419,7 +418,7 @@ export default function MerchantTotalPage() {
   }
   function sellPriceButton(r: SellRow) {
     if (sellPriceError || sellPriceLoading) {
-      return <span style={{ color: '#52c41a', fontWeight: 500 }}>¥{fen2yuan(r.sellAmountFen)}</span>
+      return <span style={{ color: 'var(--mint)', fontWeight: 500 }}>¥{fen2yuan(r.sellAmountFen)}</span>
     }
     const label = `${r.isSellPriceManual ? '手填 ' : ''}¥${fen2yuan(r.sellAmountFen)}`
     const tip = r.isSellPriceManual
@@ -430,7 +429,7 @@ export default function MerchantTotalPage() {
         <Button
           size="small"
           type="link"
-          style={{ paddingInline: 0, color: r.isSellPriceManual ? '#faad14' : '#52c41a', fontWeight: 500 }}
+          style={{ paddingInline: 0, color: r.isSellPriceManual ? 'var(--accent)' : 'var(--mint)', fontWeight: 500 }}
           onClick={() =>
             editSellPrice({
               no: r.key,
@@ -464,22 +463,16 @@ export default function MerchantTotalPage() {
     sellPriceButton,
   )
   return (
-    <div style={{ minHeight: '100vh', background: '#10161d', padding: 'clamp(12px, 3vw, 24px)' }}>
+    <div className="page">
       {contextHolder}
-      <div style={{ maxWidth: 1400, margin: '0 auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-          <Link href="/">
-            <Button
-              aria-label="返回租金首页"
-              type="text"
-              icon={<ArrowLeftOutlined />}
-              size="small"
-              style={{ color: '#a8b7c6' }}
-            />
-          </Link>
-          <Typography.Title level={4} style={{ margin: 0, color: 'rgba(255,255,255,0.85)' }}>
-            历史交易
-          </Typography.Title>
+      <div className="page-inner">
+        <div className="page-head">
+          <div className="page-heading">
+            <Link href="/">
+              <Button className="back-btn" aria-label="返回租金首页" type="text" icon={<ArrowLeftOutlined />} />
+            </Link>
+            <h1 className="page-title">历史交易</h1>
+          </div>
         </div>
 
         {costError && (
@@ -562,20 +555,7 @@ export default function MerchantTotalPage() {
               children: (
                 <div>
                   {/* 工具栏 */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 8,
-                      marginBottom: 8,
-                      padding: '8px 12px',
-                      background: 'rgba(255,255,255,0.03)',
-                      borderRadius: 6,
-                      border: '1px solid rgba(255,255,255,0.06)',
-                    }}
-                  >
+                  <div className="toolbar-strip">
                     <Space size={12}>
                       <span style={{ color: '#a8b7c6', fontSize: 12 }}>
                         购买记录库：
@@ -584,13 +564,13 @@ export default function MerchantTotalPage() {
                             <Spin size="small" style={{ marginLeft: 6 }} /> 加载中
                           </>
                         ) : (
-                          <strong style={{ color: dbBuyCount > 0 ? '#52c41a' : '#faad14', marginLeft: 4 }}>
+                          <strong style={{ color: dbBuyCount > 0 ? 'var(--mint)' : 'var(--orange)', marginLeft: 4 }}>
                             {dbBuyCount} 条
                           </strong>
                         )}
                       </span>
                       {dbBuyCount === 0 && !dbBuyLoading && (
-                        <span style={{ color: '#faad14', fontSize: 12 }}>请先同步购买记录以计算收益</span>
+                        <span style={{ color: 'var(--orange)', fontSize: 12 }}>请先同步购买记录以计算收益</span>
                       )}
                       {!dbBuyLoading && (
                         <span style={{ color: '#a8b7c6', fontSize: 12 }}>
@@ -619,7 +599,7 @@ export default function MerchantTotalPage() {
                     hasMore={sellHasMore}
                     loading={sellLoading}
                     amountLabel="合计出售"
-                    amountColor="#52c41a"
+                    amountColor="var(--mint)"
                     onPageSizeChange={(v) => {
                       setSellPageSize(v)
                       loadApiSellOrders(1, v)
@@ -645,6 +625,7 @@ export default function MerchantTotalPage() {
                     ))
                   ) : (
                     <Table<SellRow>
+                      className="table-card"
                       rowKey="key"
                       dataSource={apiSellRows}
                       columns={sellColumns}
@@ -660,7 +641,7 @@ export default function MerchantTotalPage() {
                               <span style={{ color: '#a8b7c6', fontSize: 12 }}>本页合计</span>
                             </Table.Summary.Cell>
                             <Table.Summary.Cell index={2} align="right">
-                              <span style={{ color: '#52c41a', fontWeight: 600 }}>
+                              <span style={{ color: 'var(--mint)', fontWeight: 600 }}>
                                 ¥{fen2yuan(sellTotalAmount)}
                               </span>
                             </Table.Summary.Cell>
@@ -681,15 +662,13 @@ export default function MerchantTotalPage() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        marginBottom: 8,
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        marginBottom: 12,
                       }}
                     >
-                      <Space size={16}>
-                        <Typography.Text
-                          style={{ color: 'rgba(255,255,255,0.65)', fontSize: 14, fontWeight: 500 }}
-                        >
-                          手动出售记录
-                        </Typography.Text>
+                      <Space size={16} wrap>
+                        <span className="section-title">手动出售记录</span>
                         <span style={{ color: '#a8b7c6', fontSize: 12 }}>
                           共{' '}
                           <strong style={{ color: 'rgba(255,255,255,0.65)' }}>
@@ -701,7 +680,7 @@ export default function MerchantTotalPage() {
                           <>
                             <span style={{ color: '#a8b7c6', fontSize: 12 }}>
                               合计出售{' '}
-                              <strong style={{ color: '#52c41a' }}>¥{fen2yuan(manualTotalAmount)}</strong>
+                              <strong style={{ color: 'var(--mint)' }}>¥{fen2yuan(manualTotalAmount)}</strong>
                             </span>
                             <span style={{ color: '#a8b7c6', fontSize: 12 }}>
                               已核算 {manualMatched} / {manualSellOrders.length} 笔 · 收益{' '}
@@ -735,6 +714,7 @@ export default function MerchantTotalPage() {
                       ))
                     ) : (
                       <Table<DbManualSellOrder>
+                        className="table-card"
                         rowKey="id"
                         dataSource={manualSellOrders}
                         columns={manualColumns}
@@ -749,7 +729,7 @@ export default function MerchantTotalPage() {
                                 <span style={{ color: '#a8b7c6', fontSize: 12 }}>合计</span>
                               </Table.Summary.Cell>
                               <Table.Summary.Cell index={2} align="right">
-                                <span style={{ color: '#52c41a', fontWeight: 600 }}>
+                                <span style={{ color: 'var(--mint)', fontWeight: 600 }}>
                                   ¥{fen2yuan(manualTotalAmount)}
                                 </span>
                               </Table.Summary.Cell>
@@ -780,7 +760,7 @@ export default function MerchantTotalPage() {
                     hasMore={buyHasMore}
                     loading={buyLoading}
                     amountLabel="合计支出"
-                    amountColor="#ff4d4f"
+                    amountColor="var(--coral)"
                     onPageSizeChange={(v) => {
                       setBuyPageSize(v)
                       loadBuyOrders(1, v)
@@ -804,6 +784,7 @@ export default function MerchantTotalPage() {
                     ))
                   ) : (
                     <Table<BuyOrder>
+                      className="table-card"
                       rowKey="orderNo"
                       dataSource={buyOrders}
                       columns={buyColumns}
@@ -819,7 +800,7 @@ export default function MerchantTotalPage() {
                               <span style={{ color: '#a8b7c6', fontSize: 12 }}>本页合计</span>
                             </Table.Summary.Cell>
                             <Table.Summary.Cell index={2} align="right">
-                              <span style={{ color: '#ff4d4f', fontWeight: 600 }}>
+                              <span style={{ color: 'var(--coral)', fontWeight: 600 }}>
                                 ¥{fen2yuan(buyTotalAmount)}
                               </span>
                             </Table.Summary.Cell>

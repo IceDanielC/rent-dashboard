@@ -1,7 +1,6 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
-  Typography,
   Button,
   Space,
   Spin,
@@ -15,7 +14,7 @@ import {
   Select,
   Table,
 } from 'antd'
-import { ArrowLeftOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Entry, useMobile } from '@/components/Dashboard'
 import { useMarket } from '@/components/useMarket'
 import { RENT_DAYS } from '@/lib/money'
@@ -203,44 +202,26 @@ export default function WatchlistPage() {
 
   const columns = watchColumns({ purchasePrices, avgRents, avgRents7, handleEditOpen, handleDelete })
   return (
-    <div style={{ minHeight: '100vh', background: '#10161d', padding: 'clamp(12px, 3vw, 24px)' }}>
+    <div className="page">
       {contextHolder}
-      <div style={{ maxWidth: 1400, margin: '0 auto' }}>
+      <div className="page-inner">
         {/* 顶部标题栏 */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 8,
-            marginBottom: 20,
-          }}
-        >
-          <Space size={12} align="center">
+        <div className="page-head">
+          <div className="page-heading">
             <Link href="/">
-              <Button
-                aria-label="返回租金首页"
-                type="text"
-                icon={<ArrowLeftOutlined />}
-                size="small"
-                style={{ color: '#a8b7c6' }}
-              />
+              <Button className="back-btn" aria-label="返回租金首页" type="text" icon={<ArrowLeftOutlined />} />
             </Link>
-            <Typography.Title level={4} style={{ margin: 0, color: 'rgba(255,255,255,0.85)' }}>
-              关注饰品
-            </Typography.Title>
-          </Space>
+            <h1 className="page-title">关注饰品</h1>
+          </div>
 
-          <Space size={8} align="center">
+          <Space size={8} align="center" wrap className="page-actions">
             {loading && (
-              <span style={{ color: '#a8b7c6', fontSize: 12 }}>
+              <span className="chip">
                 求购价加载中 {purchaseLoadedCount}/{purchasePrices.size}
               </span>
             )}
             <Button
               icon={<PlusOutlined />}
-              size="small"
               type="primary"
               onClick={() => {
                 addForm.resetFields()
@@ -252,7 +233,7 @@ export default function WatchlistPage() {
               新增关注
             </Button>
             <Tooltip title="刷新数据及求购价">
-              <Button icon={<ReloadOutlined />} size="small" loading={listLoading} onClick={loadList}>
+              <Button icon={<ReloadOutlined />} loading={listLoading} onClick={loadList}>
                 刷新
               </Button>
             </Tooltip>
@@ -260,9 +241,10 @@ export default function WatchlistPage() {
         </div>
 
         <Input
+          prefix={<SearchOutlined style={{ color: 'var(--muted)' }} />}
           placeholder="搜索饰品名称"
           allowClear
-          style={{ marginBottom: 12, width: 'min(280px, 100%)' }}
+          style={{ margin: '8px 0 4px', width: 'min(280px, 100%)' }}
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
         />
@@ -327,7 +309,7 @@ export default function WatchlistPage() {
               ),
             }}
             locale={{ emptyText: '暂无关注饰品，点击「新增关注」添加' }}
-            style={{ background: 'transparent' }}
+            className="table-card"
           />
         )}
       </div>

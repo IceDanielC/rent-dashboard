@@ -1,20 +1,13 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { Button, Tooltip, message, Space, Modal, Form, Input, Select, DatePicker, InputNumber } from 'antd'
 import {
-  Typography,
-  Button,
-  Tooltip,
-  message,
-  Badge,
-  Space,
-  Modal,
-  Form,
-  Input,
-  Select,
-  DatePicker,
-  InputNumber,
-} from 'antd'
-import { SyncOutlined, ClockCircleOutlined, ApartmentOutlined, KeyOutlined } from '@ant-design/icons'
+  SyncOutlined,
+  ClockCircleOutlined,
+  ApartmentOutlined,
+  KeyOutlined,
+  PlusOutlined,
+} from '@ant-design/icons'
 import dayjs from 'dayjs'
 import Reprice from '@/components/Reprice'
 import { netRent } from '@/lib/money'
@@ -360,51 +353,44 @@ export default function Home() {
   )
 
   return (
-    <div style={{ minHeight: '100vh', background: '#10161d', padding: 'clamp(12px, 3vw, 24px)' }}>
+    <div className="page">
       {contextHolder}
-      <div style={{ maxWidth: 1400, margin: '0 auto' }}>
+      <div className="page-inner">
         {/* 顶部标题栏 */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 8,
-            marginBottom: 8,
-          }}
-        >
-          <Typography.Title
-            level={4}
-            style={{ margin: 0, color: 'rgba(255,255,255,0.85)', fontSize: 'clamp(15px, 4vw, 20px)' }}
-          >
-            租金明细
-          </Typography.Title>
+        <div className="page-head">
+          <div>
+            <h1 className="page-title">租金明细</h1>
+            <div className="page-meta">
+              最近成功同步 {syncStatus.last_sync ? new Date(syncStatus.last_sync).toLocaleString() : '暂无'}
+              　·　平台卖单{' '}
+              {syncStatus.sales_at
+                ? new Date(syncStatus.sales_at).toLocaleString()
+                : '未同步，打开库存或交易页核对'}
+            </div>
+          </div>
 
-          <Space size={8} align="center" wrap>
+          <Space size={8} align="center" wrap className="page-actions">
             {/* 上次同步时间 */}
             {syncStatus.last_sync && (
               <Tooltip
                 title={`上次同步: ${syncStatus.last_sync}${syncStatus.last_added != null ? `，新增 ${syncStatus.last_added} 条` : ''}`}
               >
-                <span style={{ color: '#a8b7c6', fontSize: 12, cursor: 'default' }}>
-                  <ClockCircleOutlined style={{ marginRight: 4 }} />
+                <span className="chip" style={{ cursor: 'default' }}>
+                  <ClockCircleOutlined />
                   {formatRelativeTime(syncStatus.last_sync)}同步
                   {syncStatus.last_added != null && syncStatus.last_added > 0 && (
-                    <Badge
-                      count={`+${syncStatus.last_added}`}
-                      style={{ marginLeft: 6, fontSize: 11, backgroundColor: '#52c41a' }}
-                    />
+                    <b className="up">+{syncStatus.last_added}</b>
                   )}
                 </span>
               </Tooltip>
             )}
 
-            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-              共 {stats?.total ?? '...'} 条
-            </Typography.Text>
+            <span className="chip">
+              共 <b>{stats?.total ?? '...'}</b> 条
+            </span>
 
             <Button
+              icon={<PlusOutlined />}
               onClick={() => {
                 addForm.resetFields()
                 setAddModalOpen(true)
@@ -419,7 +405,6 @@ export default function Home() {
                 icon={<SyncOutlined spin={syncing} />}
                 loading={syncing}
                 onClick={handleSync}
-                size="small"
               >
                 {syncStatus.resumable ? '继续同步' : '同步'}
               </Button>
@@ -428,14 +413,14 @@ export default function Home() {
             <Reprice />
             {/* 递归同步按钮 */}
             <Tooltip title="输入订单号，沿转租链路递归同步所有原始订单">
-              <Button icon={<ApartmentOutlined />} onClick={() => setChainModalOpen(true)} size="small">
+              <Button icon={<ApartmentOutlined />} onClick={() => setChainModalOpen(true)}>
                 补同步
               </Button>
             </Tooltip>
 
             {/* 鉴权凭证按钮 */}
             <Tooltip title="更新登录凭证（Token / Cookie），鉴权失效时使用">
-              <Button icon={<KeyOutlined />} onClick={openAuthModal} size="small">
+              <Button icon={<KeyOutlined />} onClick={openAuthModal}>
                 凭证
               </Button>
             </Tooltip>
@@ -450,13 +435,6 @@ export default function Home() {
             ))}
           </details>
         ) : null}
-        <div className="hint">
-          最近成功同步 {syncStatus.last_sync ? new Date(syncStatus.last_sync).toLocaleString() : '暂无'}
-          　·　平台卖单{' '}
-          {syncStatus.sales_at
-            ? new Date(syncStatus.sales_at).toLocaleString()
-            : '未同步，打开库存或交易页核对'}
-        </div>
         {statError && (
           <div className="warn">
             统计加载失败 <Button onClick={loadStats}>重试</Button>

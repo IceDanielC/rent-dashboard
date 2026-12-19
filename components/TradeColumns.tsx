@@ -74,7 +74,7 @@ export function PageToolbar({
   onPrev,
   onNext,
   amountLabel = '合计',
-  amountColor = '#52c41a',
+  amountColor = 'var(--mint)',
   extra,
 }: {
   count: number
@@ -186,7 +186,7 @@ export function tradeColumns(
       width: 100,
       align: 'right',
       sorter: (a, b) => a.totalAmount - b.totalAmount,
-      render: (val: number) => <span style={{ color: '#ff4d4f', fontWeight: 500 }}>¥{fen2yuan(val)}</span>,
+      render: (val: number) => <span style={{ color: 'var(--coral)', fontWeight: 500 }}>¥{fen2yuan(val)}</span>,
     },
     {
       title: '成交时间',
@@ -327,7 +327,7 @@ export function tradeColumns(
       width: 100,
       align: 'right',
       sorter: (a, b) => a.sell_price_fen - b.sell_price_fen,
-      render: (val: number) => <span style={{ color: '#52c41a', fontWeight: 500 }}>¥{fen2yuan(val)}</span>,
+      render: (val: number) => <span style={{ color: 'var(--mint)', fontWeight: 500 }}>¥{fen2yuan(val)}</span>,
     },
     {
       title: '购入价',

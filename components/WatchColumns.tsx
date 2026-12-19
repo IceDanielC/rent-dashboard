@@ -37,7 +37,7 @@ export function watchColumns({ purchasePrices, avgRents, avgRents7, handleEditOp
             target="_blank"
             rel="noopener noreferrer"
             style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, textDecoration: 'none' }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#1677ff')}
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--sky)')}
             onMouseLeave={(e) => (e.currentTarget.style.color = 'rgba(255,255,255,0.85)')}
           >
             {val}
@@ -59,7 +59,7 @@ export function watchColumns({ purchasePrices, avgRents, avgRents7, handleEditOp
       width: 120,
       align: 'right',
       sorter: (a, b) => a.watch_price - b.watch_price,
-      render: (val: number) => <span style={{ color: '#52c41a', fontWeight: 500 }}>¥{val.toFixed(2)}</span>,
+      render: (val: number) => <span style={{ color: 'var(--mint)', fontWeight: 500 }}>¥{val.toFixed(2)}</span>,
     },
     {
       title: '近30日均租',
@@ -78,7 +78,7 @@ export function watchColumns({ purchasePrices, avgRents, avgRents7, handleEditOp
         const rent = avgRents.get(record.id)
         if (rent === 'loading') return <Spin size="small" />
         if (rent == null) return <span style={{ color: '#94a6b8' }}>—</span>
-        return <span style={{ color: '#1677ff', fontWeight: 500 }}>¥{rent.toFixed(2)}</span>
+        return <span style={{ color: 'var(--sky)', fontWeight: 500 }}>¥{rent.toFixed(2)}</span>
       },
     },
     {
@@ -98,7 +98,7 @@ export function watchColumns({ purchasePrices, avgRents, avgRents7, handleEditOp
         const rent = avgRents7.get(record.id)
         if (rent === 'loading') return <Spin size="small" />
         if (rent == null) return <span style={{ color: '#94a6b8' }}>—</span>
-        return <span style={{ color: '#1677ff', fontWeight: 500 }}>¥{rent.toFixed(2)}</span>
+        return <span style={{ color: 'var(--sky)', fontWeight: 500 }}>¥{rent.toFixed(2)}</span>
       },
     },
     {
@@ -118,7 +118,7 @@ export function watchColumns({ purchasePrices, avgRents, avgRents7, handleEditOp
         const price = purchasePrices.get(record.id)
         if (price === 'loading') return <Spin size="small" />
         if (price == null) return <span style={{ color: '#94a6b8' }}>—</span>
-        return <span style={{ color: '#faad14', fontWeight: 500 }}>¥{price.toFixed(2)}</span>
+        return <span style={{ color: 'var(--violet)', fontWeight: 500 }}>¥{price.toFixed(2)}</span>
       },
     },
     {
@@ -144,7 +144,7 @@ export function watchColumns({ purchasePrices, avgRents, avgRents7, handleEditOp
           return <span style={{ color: '#94a6b8' }}>—</span>
         }
         const rate = ((price - record.watch_price) / record.watch_price) * 100
-        const color = rate > 0 ? '#52c41a' : rate < 0 ? '#ff4d4f' : '#a8b7c6'
+        const color = rate > 0 ? 'var(--mint)' : rate < 0 ? 'var(--coral)' : '#a8b7c6'
         return (
           <span style={{ color, fontWeight: 500 }}>
             {rate > 0 ? '+' : ''}
@@ -208,7 +208,7 @@ export function watchColumns({ purchasePrices, avgRents, avgRents7, handleEditOp
                 : null
         if (rent == null) return <span style={{ color: '#94a6b8' }}>—</span>
         const val = calcAnnualized(rent, price)
-        const color = val >= 10 ? '#52c41a' : val >= 5 ? '#faad14' : 'rgba(255,255,255,0.65)'
+        const color = val >= 10 ? 'var(--mint)' : val >= 5 ? 'var(--orange)' : 'rgba(255,255,255,0.65)'
         return <span style={{ color, fontWeight: 500 }}>{val.toFixed(2)}%</span>
       },
     },

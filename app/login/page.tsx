@@ -39,16 +39,16 @@ function TrendBackdrop() {
     <svg className={styles.trend} aria-hidden="true" viewBox="0 0 1440 720" preserveAspectRatio="none">
       <defs>
         <linearGradient id="area" x2="0" y2="1">
-          <stop stopColor="#37e8bc" stopOpacity=".14" />
-          <stop offset="1" stopColor="#37e8bc" stopOpacity="0" />
+          <stop stopColor="#f5b544" stopOpacity=".14" />
+          <stop offset="1" stopColor="#f5b544" stopOpacity="0" />
         </linearGradient>
         <radialGradient id="point">
-          <stop stopColor="#62ffd5" stopOpacity=".44" />
-          <stop offset="1" stopColor="#37e8bc" stopOpacity="0" />
+          <stop stopColor="#ffd27a" stopOpacity=".44" />
+          <stop offset="1" stopColor="#f5b544" stopOpacity="0" />
         </radialGradient>
       </defs>
       <path d={trend + ' V720 H-10Z'} fill="url(#area)" />
-      <g fill="none" stroke="#50e7c1">
+      <g fill="none" stroke="#f0b54e">
         {Array.from({ length: 24 }, (_, i) => (
           <path
             key={i}
@@ -68,10 +68,10 @@ function TrendBackdrop() {
         [1264, 191],
       ].map(([x, y]) => (
         <g key={x} transform={`translate(${x} ${y})`}>
-          <path d="M0 0v200" stroke="#78ffda" strokeOpacity=".35" strokeDasharray="3 6" />
+          <path d="M0 0v200" stroke="#ffd98c" strokeOpacity=".35" strokeDasharray="3 6" />
           <circle r="28" fill="url(#point)" />
-          <circle r="9" fill="#51debb" fillOpacity=".16" stroke="#51debb" strokeOpacity=".5" />
-          <circle r="4" fill="#87ffdf" />
+          <circle r="9" fill="#f0a92e" fillOpacity=".16" stroke="#f0a92e" strokeOpacity=".5" />
+          <circle r="4" fill="#ffe2a3" />
         </g>
       ))}
     </svg>

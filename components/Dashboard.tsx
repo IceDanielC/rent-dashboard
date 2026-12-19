@@ -86,12 +86,19 @@ export function Navigation({ sessionMs }: { sessionMs: number }) {
     </header>
   )
 }
-export function Metrics({ rows }: { rows: [string, ReactNode, ReactNode?][] }) {
+export function Metrics({ rows }: { rows: [string, ReactNode, ReactNode?, ReactNode?][] }) {
   return (
     <div className="metrics">
-      {rows.map(([label, value, note]) => (
+      {rows.map(([label, value, note, icon]) => (
         <div key={label}>
-          <span>{label}</span>
+          <span>
+            {icon && (
+              <i className="metric-icon" aria-hidden="true">
+                {icon}
+              </i>
+            )}
+            {label}
+          </span>
           <strong>{value}</strong>
           {note && <small>{note}</small>}
         </div>

@@ -37,7 +37,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
           )
         }
         const { value, net, average, rent } = result
-        const color = value > 0 ? '#52c41a' : value < 0 ? '#ff4d4f' : '#a8b7c6'
+        const color = value > 0 ? 'var(--mint)' : value < 0 ? 'var(--coral)' : '#a8b7c6'
         return (
           <Tooltip
             title={
@@ -94,7 +94,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
         const optimizable = rentAvg !== null && rentAvg >= 0.2 && rentAvg < 0.6
         return (
           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ color: belowMarket ? '#ff4d4f' : 'rgba(255,255,255,0.85)', fontSize: 13 }}>
+            <span style={{ color: belowMarket ? 'var(--coral)' : 'rgba(255,255,255,0.85)', fontSize: 13 }}>
               {record.commodityName}
             </span>
             {urgent && (
@@ -130,7 +130,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
       align: 'right',
       sorter: (a, b) => (a.assetBuyPrice ?? 0) - (b.assetBuyPrice ?? 0),
       render: (_, record) => (
-        <span style={{ color: '#52c41a', fontWeight: 500 }}>
+        <span style={{ color: 'var(--mint)', fontWeight: 500 }}>
           {record.assetBuyPrice == null ? '—' : '¥' + record.assetBuyPrice.toFixed(2)}
         </span>
       ),
@@ -161,7 +161,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
         const price = purchasePrices.get(record.templateId)
         if (price === 'loading') return <Spin size="small" />
         if (price == null) return <span style={{ color: '#94a6b8' }}>—</span>
-        return <span style={{ color: '#faad14', fontWeight: 500 }}>¥{price.toFixed(2)}</span>
+        return <span style={{ color: 'var(--violet)', fontWeight: 500 }}>¥{price.toFixed(2)}</span>
       },
     },
     {
@@ -178,7 +178,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
         const rent = avgRents.get(record.templateId)
         if (rent === 'loading') return <Spin size="small" />
         if (rent == null) return <span style={{ color: '#94a6b8' }}>—</span>
-        return <span style={{ color: '#1677ff', fontWeight: 500 }}>¥{rent.toFixed(2)}</span>
+        return <span style={{ color: 'var(--sky)', fontWeight: 500 }}>¥{rent.toFixed(2)}</span>
       },
     },
     {
@@ -195,7 +195,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
         const rent = avgRents7.get(record.templateId)
         if (rent === 'loading') return <Spin size="small" />
         if (rent == null) return <span style={{ color: '#94a6b8' }}>—</span>
-        return <span style={{ color: '#1677ff', fontWeight: 500 }}>¥{rent.toFixed(2)}</span>
+        return <span style={{ color: 'var(--sky)', fontWeight: 500 }}>¥{rent.toFixed(2)}</span>
       },
     },
     {
@@ -207,7 +207,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
       render: (_, record) => {
         const val = record.profitAndLossPrice
         if (val == null) return '—'
-        const color = val > 0 ? '#52c41a' : val < 0 ? '#ff4d4f' : '#a8b7c6'
+        const color = val > 0 ? 'var(--mint)' : val < 0 ? 'var(--coral)' : '#a8b7c6'
         return (
           <span style={{ color, fontWeight: 500 }}>
             {val > 0 ? '+' : ''}
@@ -219,13 +219,13 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
     {
       title: '市价盈亏%',
       dataIndex: 'profitAndLossRange',
-      width: 90,
+      width: 110,
       align: 'right',
       sorter: (a, b) => (a.profitAndLossRange ?? 0) - (b.profitAndLossRange ?? 0),
       render: (_, record) => {
         const val = record.profitAndLossRange
         if (val == null) return '—'
-        const color = val > 0 ? '#52c41a' : val < 0 ? '#ff4d4f' : '#a8b7c6'
+        const color = val > 0 ? 'var(--mint)' : val < 0 ? 'var(--coral)' : '#a8b7c6'
         return (
           <span style={{ color }}>
             {val > 0 ? '+' : ''}
@@ -252,7 +252,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
         if (price == null) return <span style={{ color: '#94a6b8' }}>—</span>
         if (!record.assetBuyPrice) return '—'
         const val = price - record.assetBuyPrice
-        const color = val > 0 ? '#52c41a' : val < 0 ? '#ff4d4f' : '#a8b7c6'
+        const color = val > 0 ? 'var(--mint)' : val < 0 ? 'var(--coral)' : '#a8b7c6'
         return (
           <span style={{ color, fontWeight: 500 }}>
             {val > 0 ? '+' : ''}
@@ -281,7 +281,7 @@ export function inventoryColumns({ purchasePrices, avgRents, avgRents7, rentTota
         if (price == null) return <span style={{ color: '#94a6b8' }}>—</span>
         if (!record.assetBuyPrice) return <span style={{ color: '#94a6b8' }}>—</span>
         const val = ((price - record.assetBuyPrice) / record.assetBuyPrice) * 100
-        const color = val > 0 ? '#52c41a' : val < 0 ? '#ff4d4f' : '#a8b7c6'
+        const color = val > 0 ? 'var(--mint)' : val < 0 ? 'var(--coral)' : '#a8b7c6'
         return (
           <span style={{ color }}>
             {val > 0 ? '+' : ''}

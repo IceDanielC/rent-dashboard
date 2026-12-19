@@ -1,8 +1,18 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Typography, Button, Spin, Space, Tooltip, Modal, Input } from 'antd'
+import { Button, Spin, Space, Tooltip, Modal, Input } from 'antd'
 
-import { ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons'
+import {
+  ReloadOutlined,
+  ArrowLeftOutlined,
+  FieldTimeOutlined,
+  BulbOutlined,
+  PieChartOutlined,
+  ShoppingCartOutlined,
+  LineChartOutlined,
+  TagsOutlined,
+  InteractionOutlined,
+} from '@ant-design/icons'
 import { Metrics, Money, Entry, useMobile } from '@/components/Dashboard'
 import PriceMonitor from '@/components/PriceMonitor'
 import { useMarket } from '@/components/useMarket'
@@ -208,39 +218,22 @@ export default function TotalCommodityPage() {
     )
   }
   return (
-    <div style={{ minHeight: '100vh', background: '#10161d', padding: 'clamp(12px, 3vw, 24px)' }}>
+    <div className="page">
       {modalContextHolder}
 
-      <div style={{ maxWidth: 1400, margin: '0 auto' }}>
+      <div className="page-inner">
         {/* 顶部标题栏 */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 8,
-            marginBottom: 20,
-          }}
-        >
-          <Space size={12} align="center">
+        <div className="page-head">
+          <div className="page-heading">
             <Link href="/">
-              <Button
-                aria-label="返回租金首页"
-                type="text"
-                icon={<ArrowLeftOutlined />}
-                size="small"
-                style={{ color: '#a8b7c6' }}
-              />
+              <Button className="back-btn" aria-label="返回租金首页" type="text" icon={<ArrowLeftOutlined />} />
             </Link>
-            <Typography.Title level={4} style={{ margin: 0, color: 'rgba(255,255,255,0.85)' }}>
-              库存总览
-            </Typography.Title>
-          </Space>
+            <h1 className="page-title">库存总览</h1>
+          </div>
 
-          <Space size={8} align="center">
+          <Space size={8} align="center" wrap className="page-actions">
             <Button
-              size="small"
+              icon={<FieldTimeOutlined />}
               disabled={!items.length}
               onClick={() => {
                 const monthly = estimate.daily * RENT_DAYS
@@ -279,17 +272,12 @@ export default function TotalCommodityPage() {
               回本周期
             </Button>
             <Tooltip title="重新拉取库存和求购价数据">
-              <Button
-                icon={<ReloadOutlined />}
-                loading={inventoryLoading}
-                onClick={loadInventory}
-                size="small"
-              >
+              <Button icon={<ReloadOutlined />} loading={inventoryLoading} onClick={loadInventory}>
                 刷新
               </Button>
             </Tooltip>
             <Button
-              size="small"
+              icon={<BulbOutlined />}
               disabled={!items.length}
               onClick={() => {
                 modal.info({
@@ -377,11 +365,13 @@ export default function TotalCommodityPage() {
                     covered < count ? '已核算综合盈亏' : '预估综合盈亏',
                     covered ? <Money value={composite} /> : loading || !rentTotals ? '计算中' : '待核对',
                     '已核算 ' + covered + ' / ' + count + ' 件',
+                    <PieChartOutlined key="icon" />,
                   ],
                   [
                     '购入金额',
                     buyPriceTotal ? show(buyPriceTotal) : '—',
                     totalCount + ' 种 · ' + count + ' 件',
+                    <ShoppingCartOutlined key="icon" />,
                   ],
                   [
                     '市场估值',
@@ -389,16 +379,19 @@ export default function TotalCommodityPage() {
                     <>
                       市价盈亏 <Money value={totalProfit} />
                     </>,
+                    <LineChartOutlined key="icon" />,
                   ],
                   [
                     '已报价总值',
                     purchaseLoadedCount ? show(totalPurchasePrice) : '—',
                     '覆盖 ' + purchaseLoadedCount + ' / ' + totalCount + ' 种',
+                    <TagsOutlined key="icon" />,
                   ],
                   [
                     '求购价差',
                     spreads.length ? <Money value={totalAbsoluteProfit} /> : '—',
                     '未扣费 · 覆盖 ' + spreads.length + ' / ' + totalCount + ' 种',
+                    <InteractionOutlined key="icon" />,
                   ],
                 ]}
               />
@@ -486,7 +479,7 @@ export default function TotalCommodityPage() {
                       共 {total} 种饰品 &nbsp;|&nbsp; 总市场价{' '}
                       <span style={{ color: 'rgba(255,255,255,0.85)' }}>¥{totalMarketPrice.toFixed(2)}</span>
                       &nbsp;|&nbsp; 总求购价{' '}
-                      <span style={{ color: '#faad14' }}>
+                      <span style={{ color: 'var(--violet)' }}>
                         ¥{totalPurchasePrice.toFixed(2)}
                         {loading ? ' (加载中…)' : !purchaseAllLoaded ? ' (部分报价)' : ''}
                       </span>

@@ -103,9 +103,9 @@ export default function PriceMonitor() {
                     <div style={{ marginBottom: 8, fontSize: 14, fontWeight: 600 }}>{item.item_name}</div>
                     <div style={{ fontSize: 13 }}>
                       当前求购价{' '}
-                      <span style={{ color: '#52c41a', fontWeight: 600 }}>¥{price.toFixed(2)}</span>
+                      <span style={{ color: 'var(--mint)', fontWeight: 600 }}>¥{price.toFixed(2)}</span>
                       ，已达到你设置的目标价{' '}
-                      <span style={{ color: '#faad14', fontWeight: 600 }}>
+                      <span style={{ color: 'var(--violet)', fontWeight: 600 }}>
                         ¥{item.target_price.toFixed(2)}
                       </span>
                       ！
@@ -315,7 +315,7 @@ export default function PriceMonitor() {
                         style={{
                           flex: 1,
                           fontSize: 13,
-                          color: reached ? '#52c41a' : 'rgba(255,255,255,0.85)',
+                          color: reached ? 'var(--mint)' : 'rgba(255,255,255,0.85)',
                           minWidth: 0,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -326,7 +326,7 @@ export default function PriceMonitor() {
                       </span>
                       {/* 目标价 */}
                       <span style={{ fontSize: 12, color: '#a8b7c6', whiteSpace: 'nowrap' }}>
-                        目标 <span style={{ color: '#faad14' }}>¥{item.target_price.toFixed(2)}</span>
+                        目标 <span style={{ color: 'var(--violet)' }}>¥{item.target_price.toFixed(2)}</span>
                       </span>
                       {/* 当前价 */}
                       <span style={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 70, textAlign: 'right' }}>
@@ -338,7 +338,7 @@ export default function PriceMonitor() {
                           <span style={{ color: 'rgba(255,255,255,0.2)' }}>—</span>
                         ) : (
                           <span
-                            style={{ color: reached ? '#52c41a' : 'rgba(255,255,255,0.65)', fontWeight: 500 }}
+                            style={{ color: reached ? 'var(--mint)' : 'rgba(255,255,255,0.65)', fontWeight: 500 }}
                           >
                             当前 ¥{price.toFixed(2)}
                           </span>

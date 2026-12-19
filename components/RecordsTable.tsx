@@ -88,7 +88,7 @@ const STATIC_COLUMNS: ProColumns<RentRecord>[] = [
     sorter: true,
     width: 100,
     render: (val) => (
-      <span style={{ color: '#52c41a', fontWeight: 500 }}>¥{(val as number)?.toFixed(2)}</span>
+      <span style={{ color: 'var(--mint)', fontWeight: 500 }}>¥{(val as number)?.toFixed(2)}</span>
     ),
   },
   {
@@ -97,7 +97,7 @@ const STATIC_COLUMNS: ProColumns<RentRecord>[] = [
     sorter: true,
     width: 100,
     render: (val) => (
-      <span style={{ color: '#faad14', fontWeight: 500 }}>¥{(val as number)?.toFixed(2)}</span>
+      <span style={{ color: 'var(--accent)', fontWeight: 500 }}>¥{(val as number)?.toFixed(2)}</span>
     ),
   },
   {
@@ -366,9 +366,9 @@ export default function RecordsTable({
             showTotal: () => (
               <span style={{ color: '#a8b7c6', fontSize: 12 }}>
                 共 {data?.total ?? 0} 条 &nbsp;|&nbsp; 租金合计{' '}
-                <span style={{ color: '#52c41a' }}>¥{(data?.filteredIncome ?? 0).toFixed(2)}</span>
+                <span style={{ color: 'var(--mint)' }}>¥{(data?.filteredIncome ?? 0).toFixed(2)}</span>
                 &nbsp;|&nbsp; 到手合计{' '}
-                <span style={{ color: '#faad14' }}>¥{(data?.filteredActual ?? 0).toFixed(2)}</span>
+                <span style={{ color: 'var(--accent)' }}>¥{(data?.filteredActual ?? 0).toFixed(2)}</span>
               </span>
             ),
           }}

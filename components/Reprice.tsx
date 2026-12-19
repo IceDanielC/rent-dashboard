@@ -1,5 +1,6 @@
 'use client'
 import { Button, Checkbox, Modal, Popconfirm } from 'antd'
+import { TagOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 type Preview = {
   ok: boolean
@@ -54,7 +55,7 @@ export default function Reprice() {
   }
   return (
     <>
-      <Button loading={busy} onClick={() => run()}>
+      <Button icon={<TagOutlined />} loading={busy} onClick={() => run()}>
         预览改价
       </Button>
       <Modal
