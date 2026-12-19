@@ -57,6 +57,24 @@ test('缺失或空租赁趋势正常显示，无效类型仍报错', async () =>
   global.fetch = async () => response({ tradeDataList: 'bad' })
   await assert.rejects(market(500, 'week'), /租金列表/)
 })
+test('行情遇到 429 自动退避重试，登录过期立即失败', async () => {
+  let calls = 0
+  global.fetch = async () => {
+    calls++
+    if (calls < 3) return new Response('Too Many Requests', { status: 429 })
+    return response({ responseList: [{ purchasePrice: 12.5 }] })
+  }
+  assert.equal(await market(601, 'bid', { minGapMs: 0, retryBaseMs: 1 }), 12.5)
+  assert.equal(calls, 3)
+
+  calls = 0
+  global.fetch = async () => {
+    calls++
+    return Response.json({ code: 84101 })
+  }
+  await assert.rejects(market(602, 'bid', { minGapMs: 0, retryBaseMs: 1 }), /有品登录已过期/)
+  assert.equal(calls, 1)
+})
 test('历史错字不妨碍归属，精确买单不被较早的模糊卖单消耗', () => {
   assert.equal(itemKey('沙漠之鹰 ｜ 沙漠之狐（崭新出场）'), itemKey('沙漠之鹰 | 沙漠之狐 (崭新出厂)'))
   const row = (order_no: string, time: number, asset_id?: string) => ({

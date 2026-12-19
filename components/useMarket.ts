@@ -19,12 +19,18 @@ export function useMarket() {
     for (const set of setters)
       set((prev) => {
         const next = new Map<number, Quote>(retry ? prev : [])
-        rows.forEach((row) => next.set(row.id, 'loading'))
+        rows.forEach((row) => {
+          if (!retry || typeof next.get(row.id) !== 'number') next.set(row.id, 'loading')
+        })
         return next
       })
-    for (let offset = 0; offset < ids.length; offset += 6) {
+    for (let offset = 0; offset < ids.length; offset += 3) {
       if (current.signal.aborted) return
-      const batch = ids.slice(offset, offset + 6)
+      if (offset > 0) {
+        await new Promise((r) => setTimeout(r, 300))
+        if (current.signal.aborted) return
+      }
+      const batch = ids.slice(offset, offset + 3)
       const values = new Map<number, (number | null | 'error')[]>()
       try {
         const res = await fetch('/api/commodity/market', {
@@ -33,7 +39,8 @@ export function useMarket() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ids: batch }),
         })
-        const data = await res.json()
+        const data = await res.json().catch(() => null)
+        if (!res.ok || !Array.isArray(data?.quotes)) throw new Error(`HTTP ${res.status}`)
         for (const quote of data.quotes) values.set(quote.id, quote.values)
       } catch {
         if (current.signal.aborted) return
@@ -48,7 +55,8 @@ export function useMarket() {
           const next = new Map(prev)
           for (const row of group) {
             const v = values.get(row.template)?.[i]
-            next.set(row.id, typeof v === 'number' ? v : null)
+            if (typeof v === 'number') next.set(row.id, v)
+            else if (v === null || typeof next.get(row.id) !== 'number') next.set(row.id, null)
           }
           return next
         }),
@@ -56,7 +64,9 @@ export function useMarket() {
     }
     fail(failed)
   }, [])
-  const loading = Array.from(purchasePrices.values()).includes('loading')
+  const loading = [purchasePrices, avgRents7, avgRents].some((m) =>
+    Array.from(m.values()).includes('loading'),
+  )
   return {
     purchasePrices,
     avgRents,
