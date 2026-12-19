@@ -11,7 +11,6 @@ const nextConfig = {
     '@ant-design/pro-layout',
     '@ant-design/pro-table',
     '@ant-design/pro-form',
-    '@ant-design/charts',
     'rc-util',
     'rc-pagination',
     'rc-picker',

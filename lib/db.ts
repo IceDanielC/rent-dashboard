@@ -1,17 +1,23 @@
 import Database from 'better-sqlite3'
-import path from 'path'
+import { dataFile } from './storage'
 import fs from 'fs'
 
-const DB_PATH = path.join(process.cwd(), 'data', 'rent.db')
-const CSV_PATH = path.join(process.cwd(), 'data', 'rent_records.csv')
+const DB_PATH = dataFile('rent.db')
+const CSV_PATH = dataFile('rent_records.csv')
 
 let _db: Database.Database | null = null
 
 export function getDb(): Database.Database {
   if (_db) return _db
-  _db = new Database(DB_PATH)
-  _db.pragma('journal_mode = WAL')
-  initDb(_db)
+  const db = new Database(DB_PATH, { timeout: 5000 })
+  db.pragma('journal_mode = WAL')
+  try {
+    db.transaction(() => initDb(db)).immediate()
+  } catch (e) {
+    db.close()
+    throw e
+  }
+  _db = db
   return _db
 }
 
@@ -44,16 +50,17 @@ function initDb(db: Database.Database) {
       wear_value  REAL NOT NULL,
       buy_time    TEXT NOT NULL,
       buy_price   REAL NOT NULL,
-      sell_price  REAL NOT NULL DEFAULT 0
+      sell_price  REAL NOT NULL DEFAULT 0,
+      sell_time   TEXT NOT NULL DEFAULT ''
     );
   `)
   // 兼容旧数据库：若列不存在则补加
-  const cols = db.prepare("PRAGMA table_info(assets)").all() as { name: string }[]
-  if (!cols.some(c => c.name === 'sell_price')) {
+  const cols = db.prepare('PRAGMA table_info(assets)').all() as { name: string }[]
+  if (!cols.some((c) => c.name === 'sell_price')) {
     db.exec('ALTER TABLE assets ADD COLUMN sell_price REAL NOT NULL DEFAULT 0')
   }
-  if (!cols.some(c => c.name === 'sell_time')) {
-    db.exec(`ALTER TABLE assets ADD COLUMN sell_time TEXT NOT NULL DEFAULT '${new Date().toISOString().slice(0, 10)}'`)
+  if (!cols.some((c) => c.name === 'sell_time')) {
+    db.exec(`ALTER TABLE assets ADD COLUMN sell_time TEXT NOT NULL DEFAULT ''`)
   }
 
   db.exec(`
@@ -68,8 +75,8 @@ function initDb(db: Database.Database) {
     );
   `)
   // 兼容旧数据库：补加 hash_name 列
-  const wlCols = db.prepare("PRAGMA table_info(watchlist)").all() as { name: string }[]
-  if (!wlCols.some(c => c.name === 'hash_name')) {
+  const wlCols = db.prepare('PRAGMA table_info(watchlist)').all() as { name: string }[]
+  if (!wlCols.some((c) => c.name === 'hash_name')) {
     db.exec("ALTER TABLE watchlist ADD COLUMN hash_name TEXT NOT NULL DEFAULT ''")
   }
 
@@ -115,6 +122,31 @@ function initDb(db: Database.Database) {
     );
   `)
 
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);
+    CREATE TABLE IF NOT EXISTS admin_sessions(id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS job_locks(name TEXT PRIMARY KEY, owner TEXT, expires INTEGER);
+    CREATE TABLE IF NOT EXISTS pricing_log(id TEXT PRIMARY KEY, batch TEXT, state TEXT, price TEXT, updated INTEGER);
+    CREATE TABLE IF NOT EXISTS price_history(batch TEXT PRIMARY KEY, result TEXT);
+    CREATE TABLE IF NOT EXISTS ignored_orders(order_no TEXT PRIMARY KEY, record TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS manual_edits(order_no TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS sync_map(message_id TEXT PRIMARY KEY, order_no TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS platform_sales(order_no TEXT PRIMARY KEY, name TEXT, wear TEXT, time INTEGER, asset_id TEXT);
+
+  `)
+  for (const [table, column, type] of [
+    ['buy_orders', 'asset_id', 'TEXT'],
+    ['records', 'asset_id', 'TEXT'],
+    ['assets', 'asset_id', 'TEXT'],
+    ['sell_manual_orders', 'cost_known', 'INTEGER'],
+  ]) {
+    const cols = db.prepare('PRAGMA table_info(' + table + ')').all() as { name: string }[]
+    if (!cols.some((c) => c.name === column))
+      db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + type)
+  }
+  db.exec('UPDATE sell_manual_orders SET cost_known=(buy_price_fen>0) WHERE cost_known IS NULL')
+  if (db.prepare("SELECT 1 FROM meta WHERE key='seeded'").get()) return
+  db.exec("INSERT INTO meta VALUES('seeded','1')")
   // 检查是否已有数据
   const count = (db.prepare('SELECT COUNT(*) as c FROM records').get() as { c: number }).c
   if (count > 0) return
@@ -140,21 +172,24 @@ function initDb(db: Database.Database) {
     for (const row of rows) insert.run(row)
   })
 
-  const rows = lines.slice(1).map(line => {
-    const cols = parseCsvLine(line)
-    return {
-      msg_time:      cols[0] ?? '',
-      msg_type:      cols[1] ?? '',
-      order_no:      cols[2] ?? '',
-      item_name:     cols[3] ?? '',
-      wear_level:    cols[4] ?? '',
-      wear_value:    parseFloat(cols[5] ?? '0') || 0,
-      income:        parseFloat(cols[6] ?? '0') || 0,
-      actual_income: parseFloat(cols[7] ?? '0') || 0,
-      lease_days:    parseInt(cols[8] ?? '0') || 0,
-      order_status:  cols[9] ?? '',
-    }
-  }).filter(r => r.order_no)
+  const rows = lines
+    .slice(1)
+    .map((line) => {
+      const cols = parseCsvLine(line)
+      return {
+        msg_time: cols[0] ?? '',
+        msg_type: cols[1] ?? '',
+        order_no: cols[2] ?? '',
+        item_name: cols[3] ?? '',
+        wear_level: cols[4] ?? '',
+        wear_value: parseFloat(cols[5] ?? '0') || 0,
+        income: parseFloat(cols[6] ?? '0') || 0,
+        actual_income: parseFloat(cols[7] ?? '0') || 0,
+        lease_days: parseInt(cols[8] ?? '0') || 0,
+        order_status: cols[9] ?? '',
+      }
+    })
+    .filter((r) => r.order_no)
 
   insertMany(rows)
   console.log(`✓ 从 CSV 导入 ${rows.length} 条记录`)
@@ -165,9 +200,14 @@ function parseCsvLine(line: string): string[] {
   let cur = ''
   let inQ = false
   for (let i = 0; i < line.length; i++) {
-    if (line[i] === '"') { inQ = !inQ }
-    else if (line[i] === ',' && !inQ) { cols.push(cur.trim()); cur = '' }
-    else { cur += line[i] }
+    if (line[i] === '"') {
+      inQ = !inQ
+    } else if (line[i] === ',' && !inQ) {
+      cols.push(cur.trim())
+      cur = ''
+    } else {
+      cur += line[i]
+    }
   }
   cols.push(cur.trim())
   return cols

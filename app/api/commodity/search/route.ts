@@ -1,19 +1,13 @@
+import { allowed, denied } from '@/lib/access'
 import { NextRequest, NextResponse } from 'next/server'
 export const dynamic = 'force-dynamic'
 import { getApiHeaders } from '@/lib/api-headers'
 
-async function decompressResponse(res: Response): Promise<unknown> {
-  const buf = await res.arrayBuffer()
-  const bytes = new Uint8Array(buf)
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    const { gunzipSync } = await import('zlib')
-    const decompressed = gunzipSync(Buffer.from(bytes))
-    return JSON.parse(decompressed.toString('utf-8'))
-  }
-  return JSON.parse(Buffer.from(bytes).toString('utf-8'))
-}
+import { decompressResponse, platformFetch } from '@/lib/platform'
 
 export async function GET(req: NextRequest) {
+  if (!allowed(req.headers)) return denied()
+
   const keyword = req.nextUrl.searchParams.get('keyword')
   if (!keyword) {
     return NextResponse.json({ error: '缺少参数 keyword' }, { status: 400 })
@@ -21,25 +15,22 @@ export async function GET(req: NextRequest) {
 
   try {
     const headers = getApiHeaders()
-    const res = await fetch(
-      'https://api.youpin898.com/api/homepage/search/match',
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          AppType: '3',
-          Platform: 'ios',
-          Version: '5.43.0',
-          SessionId: headers['DeviceToken'],
-          userId: process.env.YOUPIN_USER_ID ?? '',
-          gameId: 730,
-          listType: '10',
-          keyWords: keyword,
-        }),
-      }
-    )
+    const res = await platformFetch('https://api.youpin898.com/api/homepage/search/match', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        AppType: '3',
+        Platform: 'ios',
+        Version: '5.43.0',
+        SessionId: headers['DeviceToken'],
+        userId: process.env.YOUPIN_USER_ID ?? '',
+        gameId: 730,
+        listType: '10',
+        keyWords: keyword,
+      }),
+    })
 
-    const json = await decompressResponse(res) as {
+    const json = (await decompressResponse(res)) as {
       Code: number
       Msg?: string
       Data?: {
@@ -55,8 +46,8 @@ export async function GET(req: NextRequest) {
     }
 
     const items = (json.Data?.dataList ?? [])
-      .filter(item => item.templateId && item.commodityName)
-      .map(item => ({
+      .filter((item) => item.templateId && item.commodityName)
+      .map((item) => ({
         templateId: item.templateId,
         commodityName: item.commodityName,
       }))

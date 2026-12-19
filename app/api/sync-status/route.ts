@@ -1,17 +1,18 @@
-import { NextResponse } from 'next/server'
-export const dynamic = 'force-dynamic'
+import { allowed, denied } from '@/lib/access'
 import { getDb } from '@/lib/db'
+export const dynamic = 'force-dynamic'
+export async function GET(req: Request) {
+  if (!allowed(req.headers)) return denied()
 
-export async function GET() {
-  try {
-    const db = getDb()
-    db.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`)
-
-    const lastSync = (db.prepare(`SELECT value FROM meta WHERE key = 'last_sync'`).get() as { value: string } | undefined)?.value ?? null
-    const lastAdded = (db.prepare(`SELECT value FROM meta WHERE key = 'last_sync_added'`).get() as { value: string } | undefined)?.value ?? null
-
-    return NextResponse.json({ last_sync: lastSync, last_added: lastAdded ? parseInt(lastAdded) : null })
-  } catch (e) {
-    return NextResponse.json({ error: String(e) }, { status: 500 })
-  }
+  const read = getDb().prepare('SELECT value FROM meta WHERE key=?')
+  const get = (k: string) => (read.get(k) as { value: string } | undefined)?.value ?? null
+  const last = get('last_sync')
+  return Response.json({
+    resumable: !!get('sync_progress'),
+    last_sync: last?.includes(' ') ? last.replace(' ', 'T') + '+08:00' : last,
+    last_added: Number(get('last_sync_added')),
+    last_attempt: get('last_attempt'),
+    errors: JSON.parse(get('sync_errors') || '[]'),
+    sales_at: get('sales_at'),
+  })
 }

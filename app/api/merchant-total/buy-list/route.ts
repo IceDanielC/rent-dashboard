@@ -1,23 +1,13 @@
+import { allowed, denied } from '@/lib/access'
 import { NextRequest, NextResponse } from 'next/server'
 export const dynamic = 'force-dynamic'
 import { getApiHeaders } from '@/lib/api-headers'
 
-function safeJsonParse(text: string): unknown {
-  return JSON.parse(text.replace(/:\s*(\d{16,})/g, ': "$1"'))
-}
-
-async function decompressResponse(res: Response): Promise<unknown> {
-  const buf = await res.arrayBuffer()
-  const bytes = new Uint8Array(buf)
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    const { gunzipSync } = await import('zlib')
-    const decompressed = gunzipSync(Buffer.from(bytes))
-    return safeJsonParse(decompressed.toString('utf-8'))
-  }
-  return safeJsonParse(Buffer.from(bytes).toString('utf-8'))
-}
+import { decompressResponse, platformFetch } from '@/lib/platform'
 
 export async function POST(req: NextRequest) {
+  if (!allowed(req.headers)) return denied()
+
   try {
     const body = await req.json().catch(() => ({}))
     const pageIndex = Number(body.pageIndex) || 1
@@ -25,24 +15,22 @@ export async function POST(req: NextRequest) {
 
     const headers = getApiHeaders()
 
-    const res = await fetch(
-      'https://api.youpin898.com/api/youpin/bff/trade/sale/v1/buy/list',
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          pageSize,
-          Version: '5.44.1',
-          AppType: '3',
-          orderStatus: 340,
-          SessionId: headers['DeviceToken'],
-          pageIndex,
-          Platform: 'ios',
-        }),
-      }
-    )
+    const res = await platformFetch('https://api.youpin898.com/api/youpin/bff/trade/sale/v1/buy/list', {
+      method: 'POST',
+      signal: req.signal,
+      headers,
+      body: JSON.stringify({
+        pageSize,
+        Version: '5.44.1',
+        AppType: '3',
+        orderStatus: 340,
+        SessionId: headers['DeviceToken'],
+        pageIndex,
+        Platform: 'ios',
+      }),
+    })
 
-    const json = await decompressResponse(res) as {
+    const json = (await decompressResponse(res)) as {
       code: number
       data?: {
         total?: number | null

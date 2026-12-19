@@ -1,21 +1,9 @@
-import { NextResponse } from 'next/server'
+import { numericQuote } from '@/lib/inventory'
+import { allowed, denied } from '@/lib/access'
+import { platform } from '@/lib/platform'
 export const dynamic = 'force-dynamic'
-import { getApiHeaders } from '@/lib/api-headers'
-
-async function decompressResponse(res: Response): Promise<unknown> {
-  const buf = await res.arrayBuffer()
-  const bytes = new Uint8Array(buf)
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    const { gunzipSync } = await import('zlib')
-    const decompressed = gunzipSync(Buffer.from(bytes))
-    return JSON.parse(decompressed.toString('utf-8'))
-  }
-  return JSON.parse(Buffer.from(bytes).toString('utf-8'))
-}
-
-interface InventoryItem {
+interface Item {
   templateId: number
-  templateUniqueKey: string
   commodityName: string
   assetBuyPrice: string
   assetMergeCount: number
@@ -24,63 +12,70 @@ interface InventoryItem {
   profitAndLossPrice: string
   profitAndLossRange: string
 }
+export async function GET(req: Request) {
+  if (!allowed(req.headers)) return denied()
 
-export async function GET() {
   try {
-    const headers = getApiHeaders()
-    const res = await fetch(
-      'https://api.youpin898.com/api/youpin/commodity-agg/inventory/trend/data',
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          AppType: '3',
-          Platform: 'ios',
-          Version: '5.43.0',
-          SessionId: headers['DeviceToken'],
-          pageIndex: 1,
-          pageSize: 500,
-          queryType: 1,
-          forceRefresh: true,
-        }),
-      }
-    )
-
-    const json = await decompressResponse(res) as {
-      code: number
-      data?: {
-        itemsInfos?: InventoryItem[]
-        buyPriceTotal?: string
-        totalCount?: string
-        profitAndLossTotal?: string
+    const rows: Item[] = []
+    let pages = 1,
+      total = 0,
+      buyPriceTotal = 0
+    for (let pageIndex = 1; pageIndex <= pages; pageIndex++) {
+      const result = await platform<{
+        itemsInfos: Item[]
         totalPages?: number
+        totalCount?: string
+        buyPriceTotal?: string
+      }>(
+        '/api/youpin/commodity-agg/inventory/trend/data',
+        { pageIndex, pageSize: 500, queryType: 1, forceRefresh: pageIndex === 1 },
+        'POST',
+        req.signal,
+      )
+      if (!Array.isArray(result.itemsInfos)) throw new Error('库存明细缺失')
+      if (pageIndex === 1) {
+        pages = Number(result.totalPages) || 1
+        if (!Number.isSafeInteger(pages) || pages < 1) throw new Error('库存页数异常')
+        total = Number(result.totalCount) || 0
+        buyPriceTotal = numericQuote(result.buyPriceTotal, true) ?? 0
       }
+      if (pages > 1 && !result.itemsInfos.length) throw new Error('库存分页不完整')
+      rows.push(...result.itemsInfos)
     }
-
-    if (json.code !== 0) {
-      return NextResponse.json({ error: `接口返回 code=${json.code}` }, { status: 502 })
-    }
-
-    const items = (json.data?.itemsInfos ?? []).map(item => ({
-      templateId:         item.templateId,
-      commodityName:      item.commodityName,
-      assetBuyPrice:      parseFloat(item.assetBuyPrice ?? '0') || 0,
-      assetMergeCount:    item.assetMergeCount ?? 0,
-      marketPrice:        parseFloat(item.marketPrice ?? '0') || 0,
-      iconUrl:            item.iconUrl ?? '',
-      profitAndLossPrice: parseFloat(item.profitAndLossPrice ?? '0') || 0,
-      profitAndLossRange: parseFloat(item.profitAndLossRange ?? '0') || 0,
+    const items = rows.map((r) => ({
+      templateId: Number(r.templateId),
+      commodityName: r.commodityName,
+      assetBuyPrice: numericQuote(r.assetBuyPrice, true),
+      assetMergeCount: Number(r.assetMergeCount),
+      marketPrice: numericQuote(r.marketPrice, true),
+      iconUrl: r.iconUrl ?? '',
+      profitAndLossPrice: numericQuote(r.profitAndLossPrice),
+      profitAndLossRange: numericQuote(r.profitAndLossRange),
     }))
-
-    return NextResponse.json({
+    if (
+      items.some(
+        (i) =>
+          !i.commodityName ||
+          !Number.isSafeInteger(i.templateId) ||
+          i.templateId <= 0 ||
+          !Number.isSafeInteger(i.assetMergeCount) ||
+          !(i.assetMergeCount > 0),
+      ) ||
+      new Set(items.map((i) => i.templateId)).size !== items.length ||
+      (total && total !== items.length && total !== items.reduce((s, i) => s + i.assetMergeCount, 0))
+    )
+      throw new Error('库存数量或明细异常，请重新拉取')
+    return Response.json({
       ok: true,
       items,
-      buyPriceTotal:       parseFloat(json.data?.buyPriceTotal ?? '0') || 0,
-      totalCount:          parseInt(json.data?.totalCount ?? '0') || 0,
-      profitAndLossTotal:  parseFloat(json.data?.profitAndLossTotal ?? '0') || 0,
+      totalCount: items.length,
+      buyPriceTotal:
+        buyPriceTotal || items.reduce((s, i) => s + (i.assetBuyPrice ?? 0) * i.assetMergeCount, 0),
+      profitAndLossTotal: items.some((i) => i.profitAndLossPrice == null)
+        ? null
+        : items.reduce((s, i) => s + (i.profitAndLossPrice ?? 0) * i.assetMergeCount, 0),
     })
   } catch (e) {
-    console.error('[commodity/inventory]', e)
-    return NextResponse.json({ error: String(e) }, { status: 500 })
+    return Response.json({ ok: false, error: (e as Error).message }, { status: 502 })
   }
 }

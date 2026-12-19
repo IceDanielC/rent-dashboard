@@ -1,39 +1,17 @@
+import { allowed, denied } from '@/lib/access'
 import { NextRequest, NextResponse } from 'next/server'
 export const dynamic = 'force-dynamic'
+import { ledger } from '@/lib/held-rent'
 import { getDb } from '@/lib/db'
 
-export async function GET() {
+export async function GET(req: Request) {
+  if (!allowed(req.headers)) return denied()
+
   try {
     const db = getDb()
 
-    // 查询所有资产，并关联 records 表求和出租收益
-    const rows = db.prepare(`
-      SELECT
-        a.id,
-        a.item_name,
-        a.wear_value,
-        a.buy_time,
-        a.sell_time,
-        a.buy_price,
-        a.sell_price,
-        COALESCE(SUM(r.actual_income), 0) AS rent_income
-      FROM assets a
-      LEFT JOIN records r
-        ON ROUND(r.wear_value, 6) = ROUND(a.wear_value, 6)
-      GROUP BY a.id
-      ORDER BY a.buy_time DESC
-    `).all() as {
-      id: number
-      item_name: string
-      wear_value: number
-      buy_time: string
-      sell_time: string
-      buy_price: number
-      sell_price: number
-      rent_income: number
-    }[]
-
-    return NextResponse.json({ ok: true, assets: rows })
+    const { assets, balance } = ledger(db)
+    return NextResponse.json({ ok: true, assets, balance })
   } catch (e) {
     console.error('[assets GET]', e)
     return NextResponse.json({ error: String(e) }, { status: 500 })
@@ -41,6 +19,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!allowed(req.headers)) return denied()
+
   try {
     const db = getDb()
     const { item_name, wear_value, buy_time, sell_time, buy_price, sell_price } = await req.json()
@@ -49,18 +29,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '缺少必填字段：item_name、buy_time、buy_price' }, { status: 400 })
     }
 
-    const today = new Date().toISOString().slice(0, 10)
-    const result = db.prepare(`
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(buy_time) ||
+      (Number(sell_price) > 0 && (!sell_time || sell_time < buy_time)) ||
+      !(Number(buy_price) >= 0) ||
+      !(Number(sell_price ?? 0) >= 0) ||
+      !(Number(wear_value) >= 0 && Number(wear_value) <= 1)
+    )
+      return NextResponse.json({ error: '请检查买卖日期、价格和磨损值' }, { status: 400 })
+    const result = db
+      .prepare(
+        `
       INSERT INTO assets (item_name, wear_value, buy_time, sell_time, buy_price, sell_price)
       VALUES (@item_name, @wear_value, @buy_time, @sell_time, @buy_price, @sell_price)
-    `).run({
-      item_name,
-      wear_value: parseFloat(wear_value ?? '0') || 0,
-      buy_time,
-      sell_time: sell_time ?? today,
-      buy_price: parseFloat(buy_price) || 0,
-      sell_price: parseFloat(sell_price ?? '0') || 0,
-    })
+    `,
+      )
+      .run({
+        item_name,
+        wear_value: parseFloat(wear_value ?? '0') || 0,
+        buy_time,
+        sell_time: Number(sell_price) > 0 ? sell_time : '',
+        buy_price: parseFloat(buy_price) || 0,
+        sell_price: parseFloat(sell_price ?? '0') || 0,
+      })
 
     return NextResponse.json({ ok: true, id: result.lastInsertRowid })
   } catch (e) {
@@ -70,6 +61,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  if (!allowed(req.headers)) return denied()
+
   try {
     const db = getDb()
     const { id, item_name, wear_value, buy_time, sell_time, buy_price, sell_price } = await req.json()
@@ -81,8 +74,17 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: '缺少必填字段：item_name、buy_time、buy_price' }, { status: 400 })
     }
 
-    const today = new Date().toISOString().slice(0, 10)
-    const result = db.prepare(`
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(buy_time) ||
+      (Number(sell_price) > 0 && (!sell_time || sell_time < buy_time)) ||
+      !(Number(buy_price) >= 0) ||
+      !(Number(sell_price ?? 0) >= 0) ||
+      !(Number(wear_value) >= 0 && Number(wear_value) <= 1)
+    )
+      return NextResponse.json({ error: '请检查买卖日期、价格和磨损值' }, { status: 400 })
+    const result = db
+      .prepare(
+        `
       UPDATE assets
       SET item_name = @item_name,
           wear_value = @wear_value,
@@ -91,15 +93,17 @@ export async function PUT(req: NextRequest) {
           buy_price = @buy_price,
           sell_price = @sell_price
       WHERE id = @id
-    `).run({
-      id,
-      item_name,
-      wear_value: parseFloat(wear_value ?? '0') || 0,
-      buy_time,
-      sell_time: sell_time ?? today,
-      buy_price: parseFloat(buy_price) || 0,
-      sell_price: parseFloat(sell_price ?? '0') || 0,
-    })
+    `,
+      )
+      .run({
+        id,
+        item_name,
+        wear_value: parseFloat(wear_value ?? '0') || 0,
+        buy_time,
+        sell_time: Number(sell_price) > 0 ? sell_time : '',
+        buy_price: parseFloat(buy_price) || 0,
+        sell_price: parseFloat(sell_price ?? '0') || 0,
+      })
 
     if (result.changes === 0) {
       return NextResponse.json({ error: '记录不存在' }, { status: 404 })
@@ -112,6 +116,8 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!allowed(req.headers)) return denied()
+
   try {
     const db = getDb()
     const id = req.nextUrl.searchParams.get('id')

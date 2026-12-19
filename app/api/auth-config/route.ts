@@ -1,44 +1,45 @@
-import { NextResponse } from 'next/server'
-import path from 'path'
-import fs from 'fs'
-
+import { allowed, denied } from '@/lib/access'
+import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { AUTH_PATH, readAuthConfig } from '@/lib/api-headers'
 export const dynamic = 'force-dynamic'
+export async function GET(req: Request) {
+  if (!allowed(req.headers)) return denied()
 
-const AUTH_PATH = path.join(process.cwd(), 'data', 'auth.json')
-
-interface AuthConfig {
-  token: string
-  cookie: string
+  const { token, cookie } = readAuthConfig()
+  return Response.json({
+    ok: true,
+    hasToken: !!token,
+    hasCookie: !!cookie,
+    updatedAt: fs.existsSync(AUTH_PATH) ? fs.statSync(AUTH_PATH).mtime : null,
+  })
 }
+export async function POST(req: Request) {
+  if (!allowed(req.headers)) return denied()
 
-function readAuthConfig(): AuthConfig {
   try {
-    if (fs.existsSync(AUTH_PATH)) {
-      return JSON.parse(fs.readFileSync(AUTH_PATH, 'utf-8'))
-    }
-  } catch {}
-  return {
-    token: process.env.YOUPIN_TOKEN ?? '',
-    cookie: process.env.YOUPIN_COOKIE ?? '',
-  }
-}
-
-export async function GET(): Promise<Response> {
-  const config = readAuthConfig()
-  return NextResponse.json({ ok: true, token: config.token, cookie: config.cookie })
-}
-
-export async function POST(req: Request): Promise<Response> {
-  try {
-    const body = await req.json() as Partial<AuthConfig>
-    const current = readAuthConfig()
-    const next: AuthConfig = {
-      token: typeof body.token === 'string' ? body.token.trim() : current.token,
-      cookie: typeof body.cookie === 'string' ? body.cookie.trim() : current.cookie,
-    }
-    fs.writeFileSync(AUTH_PATH, JSON.stringify(next, null, 2), 'utf-8')
-    return NextResponse.json({ ok: true })
-  } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 })
+    const { token, cookie } = await req.json()
+    if (
+      ![token, cookie].some((v) => typeof v === 'string' && v.trim()) ||
+      [token, cookie].some(
+        (v) => v != null && (typeof v !== 'string' || /[\r\n]/.test(v) || v.length > 16384),
+      )
+    )
+      return Response.json({ ok: false, error: '请输入有效凭证' }, { status: 400 })
+    const previous = fs.existsSync(AUTH_PATH) ? JSON.parse(fs.readFileSync(AUTH_PATH, 'utf8')) : {}
+    const file = AUTH_PATH + '.' + randomUUID()
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        ...previous,
+        ...(token?.trim() ? { token: token.trim() } : {}),
+        ...(cookie?.trim() ? { cookie: cookie.trim() } : {}),
+      }),
+      { mode: 0o600, flag: 'wx' },
+    )
+    fs.renameSync(file, AUTH_PATH)
+    return Response.json({ ok: true })
+  } catch {
+    return Response.json({ ok: false, error: '保存凭证失败' }, { status: 500 })
   }
 }

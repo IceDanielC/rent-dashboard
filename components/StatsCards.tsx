@@ -1,8 +1,6 @@
 'use client'
-import { StatisticCard } from '@ant-design/pro-components'
-import { RiseOutlined, CalendarOutlined, WalletOutlined, BarChartOutlined } from '@ant-design/icons'
+import { Metrics } from './Dashboard'
 import type { Stats } from '@/lib/types'
-
 interface Props {
   stats: Stats | null
   loading: boolean
@@ -10,62 +8,29 @@ interface Props {
   filteredCount: number
 }
 
-const cardStyle = { flex: '1 1 160px', minWidth: 0 }
-
 export default function StatsCards({ stats, loading, filteredActual, filteredCount }: Props) {
+  const money = (v?: number) => (v == null ? '—' : '¥' + v.toFixed(2))
+  const delta = (stats?.recent_30d_actual ?? 0) - (stats?.previous ?? 0)
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-      <div style={cardStyle}>
-        <StatisticCard
-          loading={loading}
-          statistic={{
-            title: '总记录数',
-            value: stats?.total ?? 0,
-            suffix: '条',
-            description: <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12 }}>筛选后 {filteredCount} 条</span>,
-            icon: <BarChartOutlined style={{ color: '#1677ff', fontSize: 28, background: 'rgba(22,119,255,0.1)', padding: 8, borderRadius: 8 }} />,
-          }}
-        />
-      </div>
-      <div style={cardStyle}>
-        <StatisticCard
-          loading={loading}
-          statistic={{
-            title: '近30日到手租金总收入',
-            value: (stats?.recent_30d_actual ?? 0).toFixed(2),
-            prefix: '¥',
-            valueStyle: { color: '#52c41a' },
-            description: <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12 }}>近30日实际到手合计</span>,
-            icon: <RiseOutlined style={{ color: '#52c41a', fontSize: 28, background: 'rgba(82,196,26,0.1)', padding: 8, borderRadius: 8 }} />,
-          }}
-        />
-      </div>
-      <div style={cardStyle}>
-        <StatisticCard
-          loading={loading}
-          statistic={{
-            title: '总实际到手',
-            value: stats?.total_actual?.toFixed(2) ?? '0.00',
-            prefix: '¥',
-            valueStyle: { color: '#faad14' },
-            description: <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12 }}>筛选后 ¥{filteredActual.toFixed(2)}</span>,
-            icon: <WalletOutlined style={{ color: '#faad14', fontSize: 28, background: 'rgba(250,173,20,0.1)', padding: 8, borderRadius: 8 }} />,
-          }}
-        />
-      </div>
-      <div style={cardStyle}>
-        <StatisticCard
-          loading={loading}
-          statistic={{
-            title: '今日租赁收入',
-            value: (stats?.today_actual ?? 0).toFixed(2),
-            prefix: '¥',
-            valueStyle: { color: '#1677ff' },
-            description: <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12 }}>当日到手租金合计</span>,
-            icon: <CalendarOutlined style={{ color: '#1677ff', fontSize: 28, background: 'rgba(22,119,255,0.1)', padding: 8, borderRadius: 8 }} />,
-          }}
-        />
-      </div>
-    </div>
+    <>
+      <Metrics
+        rows={[
+          [
+            '近 30 日到手',
+            money(stats?.recent_30d_actual),
+            stats ? '较前 30 日 ' + (delta > 0 ? '+' : '') + delta.toFixed(2) : '',
+          ],
+          ['今日到手', money(stats?.today_actual), '北京时间'],
+          ['累计到手', money(stats?.total_actual), '未确认状态 ' + money(stats?.unverified)],
+          ['筛选到手', loading ? '…' : money(filteredActual), filteredCount + ' 笔记录'],
+        ]}
+      />
+      {stats?.balance && (
+        <p className="hint">
+          按已同步记录归属　未匹配到出售 {money(stats.balance.held)}　已售 {money(stats.balance.sold)}　待核对{' '}
+          {money(stats.balance.pending)}　·　到手金额含未确认订单
+        </p>
+      )}
+    </>
   )
 }

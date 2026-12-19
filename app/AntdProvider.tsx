@@ -9,11 +9,13 @@ export default function AntdProvider({ children }: { children: React.ReactNode }
       theme={{
         algorithm: theme.darkAlgorithm,
         token: {
-          colorBgContainer: '#1f1f1f',
-          colorBgElevated: '#2a2a2a',
-          colorBgLayout: '#141414',
-          colorBorder: '#303030',
+          colorBgContainer: '#1c242d',
+          colorBgElevated: '#26323e',
+          colorBgLayout: '#10161d',
+          colorBorder: '#3a4855',
           borderRadius: 8,
+          colorPrimary: '#36bea0',
+          colorTextSecondary: '#b5c4d2',
         },
       }}
     >

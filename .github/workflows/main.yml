@@ -20,21 +20,19 @@ jobs:
       - name: Request one-click set lease price API
         env:
           RENT_DASHBOARD_URL: ${{ secrets.RENT_DASHBOARD_URL }}
+          RENT_TASK_SECRET: ${{ secrets.RENT_TASK_SECRET }}
         run: |
           set -euo pipefail
-
-          if [ -z "${RENT_DASHBOARD_URL}" ]; then
-            echo "Missing secret: RENT_DASHBOARD_URL"
-            exit 1
+          : "${RENT_DASHBOARD_URL:?Missing dashboard URL}"
+          : "${RENT_TASK_SECRET:?Missing task token}"
+          [[ "$RENT_DASHBOARD_URL" == https://* ]]
+          result=$(curl --fail --silent --show-error --connect-timeout 20 --max-time 600 \
+            -H "Authorization: Bearer $RENT_TASK_SECRET" \
+            -H "Content-Type: application/json" -d '{}' \
+            "${RENT_DASHBOARD_URL%/}/api/commodity/one-click-set-lease-price")
+          jq -e '.ok == true' <<< "$result" >/dev/null
+          jq -r '.message' <<< "$result"
+          skipped=$(jq -r '(.errors // []) | length' <<< "$result")
+          if (( skipped > 0 )); then
+            echo "::warning::$skipped items skipped. Check the dashboard before retrying."
           fi
-
-          echo "Requesting ${RENT_DASHBOARD_URL}/api/commodity/one-click-set-lease-price"
-
-          curl --fail --show-error --silent \
-            --request POST \
-            --connect-timeout 20 \
-            --max-time 600 \
-            --retry 2 \
-            --retry-delay 10 \
-            --header "Content-Type: application/json" \
-            "${RENT_DASHBOARD_URL}/api/commodity/one-click-set-lease-price"

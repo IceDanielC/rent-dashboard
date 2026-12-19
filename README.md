@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 转租账本
 
-## Getting Started
+单账户的悠悠有品租赁与交易看板。Next.js App Router 提供页面和接口，SQLite 保存租单、买卖记录、持有登记以及同步和改价记录。
 
-First, run the development server:
+## 首次升级已有实例
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+**在其他机器拉取这次变更之前，先将原有数据库备份到仓库外。** 旧版本会跟踪数据库和 WAL 文件，更新代码可能删除旧版本跟踪的文件。这一版已停止跟踪运行数据，但不会抹去历史提交中的内容。
+
+1. 暂停旧定时改价与写操作。在旧项目目录执行下面的 SQLite 在线备份，核对输出为 `ok`。不要直接复制运行中的主文件，尚未合并的 WAL 里可能有新订单。
+2. 将站点配置、平台凭证和需要保留的 CSV 单独保存在私有目录。备份文件含订单信息，不要放进 Git。
+3. 新版本使用空的独立数据目录，把校验过的备份复制为其中的 `rent.db`，按需放入 `auth.json`。将 `RENT_DATA_DIR` 设置为该目录的绝对路径。已有数据库首次打开时会在事务中补表和字段。
+4. 首次升级后核对总笔数、累计到手、待核对项目和同步时间。确认平台初始化字段、价格和逐件回执后，再考虑开启无人值守改价。
+
+```sh
+umask 077
+mkdir -p "$HOME/.rent-dashboard/backups"
+backup="$HOME/.rent-dashboard/backups/legacy-$(date +%Y%m%d-%H%M%S).db"
+sqlite3 -readonly data/rent.db ".backup '$backup'"
+sqlite3 -readonly "$backup" 'PRAGMA integrity_check; SELECT COUNT(*), ROUND(SUM(actual_income),2) FROM records;'
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 本地启动
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+使用 `.nvmrc` 指定的 Node 20.20.1 与 pnpm 10.33.4。切换 Node 主版本后应在对应环境重新安装原生依赖。已有 `.env.local` 时保留原文件。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```sh
+nvm use
+corepack enable
+pnpm install --frozen-lockfile
+test -f .env.local || (umask 077 && cp .env.example .env.local)
+```
 
-## Learn More
+设置 `.env.local` 中的 `DASHBOARD_PASSWORD` 为独立的随机长密码。本机运行 `pnpm dev --hostname 127.0.0.1`，打开 [登录页](http://127.0.0.1:3000/login)，使用 `admin` 和上述密码登录。未配置密码时无法登录。悠悠有品的 Token 和 Cookie 仍在首页「凭证」中单独更新。
 
-To learn more about Next.js, take a look at the following resources:
+直接打开看板链接时，登录成功后会回到原页面。默认使用浏览器会话 Cookie，服务端有效期最长 12 小时。勾选「保持登录 7 天」可跨浏览器会话使用。在导航栏右侧点击「退出登录」会注销当前会话。修改管理员密码并重启服务后，原会话失效。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| 配置项 | 用途 |
+| --- | --- |
+| `RENT_DATA_DIR` | 本地默认项目下的 `data`，生产建议使用发布目录之外的私有路径 |
+| `YOUPIN_TOKEN`、`YOUPIN_COOKIE` | 平台凭证，首页「凭证」可更新。文件内已保存的字段优先，留空沿用原值，读取接口仅返回配置状态 |
+| `YOUPIN_USER_ID`、`YOUPIN_DEVICE_TOKEN`、`YOUPIN_DEVICE_UK` | 与当前账户相符的平台参数，按原环境提供 |
+| `DASHBOARD_ORIGIN` | 反代改写 Host 时设置为浏览器使用的站点源，例如 `https://ledger.example.com`。非标准端口请写入端口号。留空时使用请求 Host |
+| `RENT_TASK_SECRET` | 独立的任务密钥，仅允许调用改价 POST。勿复用站点密码或有品凭证 |
+| `AUTO_REPRICE` | 默认关闭。仅服务器明确设置为 `true` 时，任务身份才会自动提交 |
+| `MIN_LEASE_PRICE`、`MAX_PRICE_CHANGE_PCT` | 默认每日 ¥0.01、相对现价最多变化 30%。上线前按业务设置 |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+每个账户使用单独的数据目录。不要将另一个平台账户的凭证直接写进原账户的实例。远程访问应经过 HTTPS 反向代理，优先保留原始 Host、Cookie 和 Authorization，设置正确的 X-Forwarded-Proto。代理无法保留 Host 时请配置 DASHBOARD_ORIGIN。服务端不会直接信任客户端传入的 X-Forwarded-Host。管理接口已停用 HTTP Basic，脚本可参考 `scripts/health.cjs` 通过 `/api/session` 登录和退出。定时改价继续使用独立任务密钥。
 
-## Deploy on Vercel
+## 数据与计算口径
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **租金**　打开首页只读本地数据，点击「同步」后分页拉取消息，重新核对未完结订单。每批最多处理 24 个待查订单，客户端收到 HTTP 202 后自动续跑。临时网络错误、429 和服务端错误最多尝试三次。已处理事件和待查队列存入 SQLite，关闭页面后可点击「继续同步」。只有所有分页和订单检查完成才更新成功时间。使用「更多筛选」中的「未确认」查看所有非完成记录，输入「未记录」只查看空状态。补同步保留原有历史日期，缺少可信时间的新订单不入账。手工新增或编辑的记录受保护，忽略的订单可从首页恢复。
+- **日期**　按北京时间统计自然日，「近 30 日」含今天及之前 29 天。趋势图中未确认覆盖的空白日期留空。卡片合计来自已有记录，未完成状态单列，不能据此断言平台已经结算。
+- **归属**　平台卖单在打开库存或历史交易时更新。按实物标识、款式、磨损和持有期核对。历史六位精度仅在候选唯一时兼容。零磨损、冲突外观和重叠登记可能需要核对。未匹配出售只能说明当前已知卖单中没有对应记录。其他平台卖出的饰品需要手工登记。
+- **库存**　单件综合盈亏为求购价扣除估算的 1% 手续费，减购入均价，再加同款在手租金按持有数量分摊的金额。缺报价、成本或归属不清时显示覆盖范围。移动端点开饰品，桌面点金额可查组成。求购价与均租分别短缓存 20 秒和 3 分钟。
+- **持有与售出**　手工登记的售价填写已扣费净到手。只有已售、可核对的记录计算已实现收益。在手估值见库存页。外观或持有时间冲突时可展开「查看待核对原因」后修改登记。名称建议唯一时，可在「核对登记」里选择「采用租单名称」，核对后保存。历史错字「崭新出场」在匹配及手工出售展示时按「崭新出厂」处理，原始订单不变。
+- **交易**　平台卖单用实际手续费，未提供时按 1% 估算。买单必须不晚于卖单，不能重复使用。无法唯一配对时点「补成本」，人工成本优先。手工卖单按 1% 估算，旧数据中 0 成本默认待核对，可手动确认。
+- **关注与监听**　估计年化和回本使用每月出租 24 天、租金 80% 到手。关注绑定模板。价格监听仅在当前设备打开库存页时每分钟检测，离开页面停止当轮查询。回本和优化建议仅使用购买成本、求购价和至少一种均租齐全的同一批饰品。查看弹窗中覆盖的品种和件数，部分结果仅适用于该子集。
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 改价、验证和发布
+
+首页「预览改价」不会发起最终改价。核对后 5 分钟内可确认，提交前重新获取行情和原配置。按整数分计算，两档差价至少 4 分时用第二档减 2 分，否则用第一档减 1 分。预览时可以取消勾选商品。提交只接受本次预览覆盖的商品，重新核对原设置和目标价。异常价差、缺少第二档、缺少关键设置、标识冲突或预览变化只会拦截对应商品。若所有商品异常，本轮不提交。备注和费率等可选字段缺失时不填默认值，已开启零 CD 时仍要求平台提供配置。
+
+兼容码 `9004001` 仅适用于候选列表、库存初始化和改价初始化读取，不能作为改价成功的依据。平台没有给出明确逐件结果时会只读回查目标价，不自动重发写请求。仍无法确认的商品单独暂停，其他商品可继续改价。到有品核实后再逐件点击「已核对」。解除保护不会触发改价。
+
+`.github/workflows/main.yml` 每 20 分钟尝试调用一次，需配置 GitHub Actions secrets `RENT_DASHBOARD_URL` 和 `RENT_TASK_SECRET`。前者使用 HTTPS 站点根地址，后者与服务端同名变量一致。流程不重试写请求。已提交项全部确认且有其他跳过项时发出警告。全部异常、提交失败或回执仍未确认时任务报错。
+
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+pnpm backup
+```
+
+测试使用临时数据库和模拟接口，默认禁止平台请求。`pnpm backup` 适用于已有数据库，生成并校验 `~/.rent-dashboard/backups` 下的单文件快照。恢复时停止此实例，保留旧数据目录，把备份放在新的空目录下并命名为 `rent.db`，切换 `RENT_DATA_DIR` 后重启。切勿将旧 WAL 或 SHM 搭配新数据库。
+
+### PM2 发布和回退
+
+1. 运行 `./start.sh`。脚本在 `.releases` 创建独立版本，安装锁定依赖、检查 SQLite、备份已有数据库、执行测试与生产构建。默认监听 `127.0.0.1:3001`，可通过 shell 变量 `HOSTNAME_BIND` 和 `PORT` 调整。健康检查端口默认 `33991`，可用 `RENT_CHECK_PORT` 调整。
+2. 空库健康检查通过后，原子切换 `.releases/current`。PM2 配置的工作目录和脚本路径都显式使用这条软链。只重载名为 `rent-dashboard` 的应用，登录、查询统计、校验构建编号、退出全部通过后才保存进程配置。
+3. 上一版脚本注册了具体 `build.*` 目录时，首次发布会仅为本应用重新注册路径。若同名服务由其他路径或旧的 `pm2 start pnpm` 命令启动，脚本在切换前停止发布。核对旧实例和数据备份、安排切换窗口后再迁移，避免接管无关进程。
+4. 新服务验活失败时自动切回上一版本并重载。代码回退不会回滚 SQLite 内容。若没有上一版本，移除失败的新实例。发布脚本清除失败目录，正常发布默认保留最近 3 个受管理版本，至少保留当前和上一版。可用 `RENT_KEEP_RELEASES=4 ./start.sh` 调整。仅自动清理带 `.rent-release` 标记的构建目录，不会删除旧版未标记的目录。
+5. 同时只能发布一次。若主机异常关机遗留 `.releases/.deploy-lock`，先确认没有发布在运行，再移除该空目录。
+
+## 代码入口
+
+| 职责 | 位置 |
+| --- | --- |
+| 登录与身份校验 | `app/login/`、`app/api/session/route.ts`、`app/layout.tsx`、`lib/access.ts` |
+| 平台通信 | `lib/platform.ts`、`lib/api-headers.ts` |
+| 同步、持有期和交易匹配 | `lib/sync.ts`、`lib/held-rent.ts`、`lib/costs.ts` |
+| 金额、库存与交易计算 | `lib/money.ts`、`lib/inventory.ts`、`lib/trades.ts` |
+| 行情、预览和重复保护 | `lib/market.ts`、`lib/pricing.ts`、`lib/lock.ts` |
+| 共用交互与明细 | `components/Dashboard.tsx`、`components/useMarket.ts`、`components/PriceMonitor.tsx` |
+
+[查看 29 项审查验收记录和界面截图](docs/review-checklist.md)

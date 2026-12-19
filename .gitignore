@@ -34,3 +34,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private runtime state, including SQLite sidecars
+.env
+.env.*
+!.env.example
+/data/
+/backups/
+/.releases/

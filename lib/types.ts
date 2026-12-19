@@ -1,4 +1,5 @@
 export interface RentRecord {
+  ownership?: 'sold' | 'review' | 'held'
   id: number
   msg_time: string
   msg_type: string
@@ -13,6 +14,9 @@ export interface RentRecord {
 }
 
 export interface Stats {
+  previous: number
+  unverified: number
+  balance: { held: number; sold: number; pending: number }
   total: number
   total_income: number
   total_actual: number
@@ -25,6 +29,7 @@ export interface Stats {
 }
 
 export interface TrendItem {
+  missing?: boolean
   date: string
   income: number
   actual_income: number
@@ -44,6 +49,7 @@ export interface TypeItem {
 }
 
 export interface RecordsResponse {
+  ignored?: string[]
   records: RentRecord[]
   total: number
   page: number
@@ -58,7 +64,7 @@ export interface RecordsQuery {
   dateTo?: string
   msgType?: string
   keyword?: string
-  wearLevel?: string   // 逗号分隔多选
+  wearLevel?: string // 逗号分隔多选
   orderStatus?: string
   sortKey?: string
   sortDir?: 'asc' | 'desc'
