@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { calculateHeldRent, getHeldRent } from './held-rent'
-import { fetchSales, fetchSellPage, normalizeAssetId, refreshSales, TRADE_PAGE_SIZE } from './sell-orders'
+import { fetchSales, fetchSellPage, refreshSales, TRADE_PAGE_SIZE } from './sell-orders'
 import { getDb } from './db'
 
 const name = '裹手（★） | 森林色调 (略有磨损)'
@@ -108,14 +108,14 @@ test('资产仅分配给单一持有时间段，零磨损不跨款', () => {
   assert.equal(zero.balance.pending, 20)
 })
 
-test('出售分页限制为 20、兼容 total=null 与 assertId、遇到 429 退避重试', async () => {
+test('出售分页限制为 20、兼容 total=null、忽略易变的 assertId、遇到 429 退避重试', async () => {
   const original = globalThis.fetch
   const requestedPageSizes: number[] = []
   let attempts = 0
   const baseOrder = (i: number) => ({
     orderNo: `sale-${i}`,
     finishOrderTime: Date.parse('2026-07-01T04:00:00Z'),
-    productDetail: { commodityName: name, abrade: '0.13', assertId: `real-${i}` },
+    productDetail: { commodityName: name, abrade: '0.13', assertId: `steam-temp-${i}` },
   })
   try {
     globalThis.fetch = async (_, init) => {
@@ -141,16 +141,14 @@ test('出售分页限制为 20、兼容 total=null 与 assertId、遇到 429 退
     await assert.rejects(fetchSellPage(1, 100), /出售订单列表异常（pageSize=20）/)
     assert.equal(seenSize, 20)
 
-    // 确认 assertId 正确入库到 platform_sales.asset_id
-    assert.equal(normalizeAssetId({ assertId: 'abc' }), 'abc')
-    assert.equal(normalizeAssetId({ assetId: 'primary', assertId: 'fallback' }), 'primary')
+    // 确认易变的 Steam assertId 不会写入 platform_sales.asset_id，以免破坏跨单磨损匹配
     const db = getDb()
     globalThis.fetch = async () => Response.json({ code: 0, data: { total: null, orderList: [baseOrder(7)] } })
     await refreshSales(db, new AbortController().signal)
     const saved = db.prepare("SELECT asset_id FROM platform_sales WHERE order_no='sale-7'").get() as {
       asset_id: string | null
     }
-    assert.equal(saved.asset_id, 'real-7')
+    assert.equal(saved.asset_id, null)
   } finally {
     globalThis.fetch = original
   }

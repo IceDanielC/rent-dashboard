@@ -7,7 +7,7 @@ export const TRADE_PAGE_SIZE = 20
 export interface SellOrder {
   orderNo: string
   finishOrderTime: number
-  productDetail: { commodityName: string; abrade: string | null; assetId?: string; assertId?: string }
+  productDetail: { commodityName: string; abrade: string | null; assetId?: string }
 }
 
 function wait(ms: number, signal?: AbortSignal) {
@@ -26,11 +26,6 @@ function wait(ms: number, signal?: AbortSignal) {
     }
     signal?.addEventListener('abort', onAbort, { once: true })
   })
-}
-
-export function normalizeAssetId(product?: { assetId?: string | number | null; assertId?: string | number | null }) {
-  const id = product?.assetId ?? product?.assertId
-  return id != null && String(id).trim() !== '' ? String(id) : null
 }
 
 export async function fetchSellPage(
@@ -153,7 +148,8 @@ export async function refreshSales(db: Database.Database, signal: AbortSignal) {
         o.productDetail.commodityName,
         o.productDetail.abrade ?? null,
         Number(o.finishOrderTime),
-        normalizeAssetId(o.productDetail),
+        // 有品 sell/list 的 assertId 是 Steam 每次交易都会变化的临时 assetid，不能写入 asset_id 做跨单匹配
+        o.productDetail.assetId ?? null,
       )
     db.prepare("INSERT OR REPLACE INTO meta VALUES('sales_at',?)").run(new Date().toISOString())
   })()

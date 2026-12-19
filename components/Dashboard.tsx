@@ -7,14 +7,12 @@ import {
   AppstoreOutlined,
   SwapOutlined,
   StarOutlined,
-  WalletOutlined,
   LogoutOutlined,
 } from '@ant-design/icons'
 
 const pages = [
   ['/', '租金', FundOutlined],
   ['/totalCommodity', '库存', AppstoreOutlined],
-  ['/revenue', '收益', WalletOutlined],
   ['/merchant-total', '交易', SwapOutlined],
   ['/watchlist', '关注', StarOutlined],
 ] as const
