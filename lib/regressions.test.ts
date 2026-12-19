@@ -12,6 +12,7 @@ import { platform } from './platform'
 import { currentSettings } from './pricing'
 import * as price from '@/app/api/commodity/one-click-set-lease-price/route'
 import * as manual from '@/app/api/merchant-total/manual-price/route'
+import * as manualSellPrice from '@/app/api/merchant-total/manual-sell-price/route'
 import * as inventory from '@/app/api/commodity/inventory/route'
 import * as records from '@/app/api/records/route'
 
@@ -94,6 +95,23 @@ test('已知零成本可保存，负成本拒绝', async () => {
   assert.equal((await req(-1)).status, 400)
   assert.equal((await req(0)).status, 200)
   assert.equal((await (await manual.GET(request())).json()).prices[0].buy_price, 0)
+})
+test('自定义出售价支持鉴权、覆盖、零价与清除', async () => {
+  assert.equal((await manualSellPrice.GET(new Request('http://localhost'))).status, 401)
+  assert.equal((await manualSellPrice.POST(request({ orderNo: 's-1', sellPrice: -1 }))).status, 400)
+  assert.equal((await manualSellPrice.POST(request({ orderNo: '  ', sellPrice: 100 }))).status, 400)
+  assert.equal((await manualSellPrice.POST(request({ orderNo: 's-1', sellPrice: 1200.5 }))).status, 200)
+  assert.equal((await manualSellPrice.POST(request({ orderNo: 's-1', sellPrice: 0 }))).status, 200)
+  const listed = await (await manualSellPrice.GET(request())).json()
+  assert.deepEqual(listed.prices, [{ order_no: 's-1', sell_price: 0 }])
+  const del = new NextRequest('http://localhost/', {
+    method: 'DELETE',
+    headers: { cookie },
+    body: JSON.stringify({ orderNo: 's-1' }),
+  })
+  assert.equal((await manualSellPrice.DELETE(del)).status, 200)
+  const after = await (await manualSellPrice.GET(request())).json()
+  assert.deepEqual(after.prices, [])
 })
 test('库存占位值按缺失处理，回本和建议仅按同一批完整数据估算', async () => {
   const row = { assetMergeCount: 2, assetBuyPrice: '1,000.00', marketPrice: '￥980', commodityName: 'T' }

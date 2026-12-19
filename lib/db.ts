@@ -110,6 +110,14 @@ function initDb(db: Database.Database) {
   `)
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS sell_manual_sell_prices (
+      order_no   TEXT PRIMARY KEY,
+      sell_price REAL NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+  `)
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS sell_manual_orders (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,
       commodity_name TEXT NOT NULL,

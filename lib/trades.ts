@@ -54,6 +54,8 @@ export interface SellRow {
   abrade: string | null
   iconUrl: string
   sellAmountFen: number
+  originalSellAmountFen?: number
+  isSellPriceManual?: boolean
   fee?: number | null
 
   finishOrderTime: number

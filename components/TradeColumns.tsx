@@ -146,6 +146,7 @@ export function tradeColumns(
   profit: (r: SellRow) => number | null,
   costButton: (r: SellRow) => React.ReactNode,
   manualActions: (r: DbManualSellOrder) => React.ReactNode,
+  sellPriceButton: (r: SellRow) => React.ReactNode,
 ) {
   // ── 列定义 ──
   const buyColumns: ColumnsType<BuyOrder> = [
@@ -259,12 +260,10 @@ export function tradeColumns(
     {
       title: '出售价',
       key: 'sellAmount',
-      width: 100,
+      width: 130,
       align: 'right',
       sorter: (a, b) => a.sellAmountFen - b.sellAmountFen,
-      render: (_, r) => (
-        <span style={{ color: '#52c41a', fontWeight: 500 }}>¥{fen2yuan(r.sellAmountFen)}</span>
-      ),
+      render: (_, r) => sellPriceButton(r),
     },
     {
       title: '成交时间',

@@ -38,6 +38,8 @@ export default function MerchantTotalPage() {
   const [costs, setCosts] = useState<Record<string, { orderNo: string; price: number }>>({})
   const [costEditor, editCost] = useState<{ no?: string; id?: number; value: number | null }>()
   const [savingCost, setSavingCost] = useState(false)
+  const [sellPriceEditor, editSellPrice] = useState<{ no: string; originalFen: number; value: number | null }>()
+  const [savingSellPrice, setSavingSellPrice] = useState(false)
   const [activeTab, setActiveTab] = useState('sell')
   const view = useRef({ tab: 'sell', page: 1, size: 20 })
   const [msgApi, contextHolder] = message.useMessage()
@@ -102,6 +104,9 @@ export default function MerchantTotalPage() {
   const [costError, setCostError] = useState(false)
   const [costLoading, setCostLoading] = useState(true)
   const [manualBuyPrices, setManualBuyPrices] = useState<Map<string, number>>(new Map())
+  const [sellPriceError, setSellPriceError] = useState(false)
+  const [sellPriceLoading, setSellPriceLoading] = useState(true)
+  const [manualSellPrices, setManualSellPrices] = useState<Map<string, number>>(new Map())
 
   // ── 新增弹窗 ──
   const [addModalOpen, setAddModalOpen] = useState(false)
@@ -184,6 +189,56 @@ export default function MerchantTotalPage() {
       setCostLoading(false)
     }
   }, [])
+
+  const loadManualSellPrices = useCallback(async () => {
+    setSellPriceLoading(true)
+    try {
+      const res = await fetch('/api/merchant-total/manual-sell-price')
+      const data = await res.json()
+      if (data.ok) {
+        const map = new Map<string, number>()
+        for (const { order_no, sell_price } of data.prices as { order_no: string; sell_price: number }[]) {
+          map.set(order_no, sell_price)
+        }
+        setManualSellPrices(map)
+        setSellPriceError(false)
+      } else setSellPriceError(true)
+    } catch {
+      setSellPriceError(true)
+    } finally {
+      setSellPriceLoading(false)
+    }
+  }, [])
+
+  async function updateSellPrice(remove = false) {
+    if (!sellPriceEditor || savingSellPrice) return
+    const { no, value } = sellPriceEditor
+    if (!remove && (value == null || !Number.isFinite(value) || value < 0)) {
+      msgApi.warning('请输入有效出售价')
+      return
+    }
+    setSavingSellPrice(true)
+    try {
+      const res = await fetch('/api/merchant-total/manual-sell-price', {
+        method: remove ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(remove ? { orderNo: no } : { orderNo: no, sellPrice: value }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.ok) throw Error(data.error || '操作失败')
+      setManualSellPrices((prev) => {
+        const next = new Map(prev)
+        if (remove) next.delete(no)
+        else next.set(no, value!)
+        return next
+      })
+      editSellPrice(undefined)
+    } catch {
+      msgApi.error('未能保存，请刷新核对')
+    } finally {
+      setSavingSellPrice(false)
+    }
+  }
 
   async function updateCost(remove = false) {
     if (!costEditor || savingCost) return
@@ -303,6 +358,7 @@ export default function MerchantTotalPage() {
       loadApiSellOrders(1, sellPageSize)
       loadDbBuyOrders()
       loadManualPrices()
+      loadManualSellPrices()
       loadManualSellOrders()
     }
     return () => {
@@ -314,20 +370,25 @@ export default function MerchantTotalPage() {
   // ── API 出售行 ──
   const apiSellRows = useMemo<SellRow[]>(
     () =>
-      apiSellOrders.map((o) => ({
-        key: o.orderNo,
-        isManual: false,
-        orderNo: o.orderNo,
-        commodityName: o.productDetail?.commodityName ?? '',
-        exteriorName: o.productDetail?.exteriorName ?? '',
-        abrade: o.productDetail?.abrade ?? null,
-        iconUrl: o.productDetail?.iconUrl ?? '',
-        sellAmountFen: o.totalAmount,
-        fee: o.totalFeeAmount,
-        finishOrderTime: o.finishOrderTime,
-        buyerUserName: o.buyerUserName ?? '',
-      })),
-    [apiSellOrders],
+      apiSellOrders.map((o) => {
+        const customSell = manualSellPrices.get(o.orderNo)
+        return {
+          key: o.orderNo,
+          isManual: false,
+          orderNo: o.orderNo,
+          commodityName: o.productDetail?.commodityName ?? '',
+          exteriorName: o.productDetail?.exteriorName ?? '',
+          abrade: o.productDetail?.abrade ?? null,
+          iconUrl: o.productDetail?.iconUrl ?? '',
+          sellAmountFen: customSell != null ? fen(customSell) : o.totalAmount,
+          originalSellAmountFen: o.totalAmount,
+          isSellPriceManual: customSell != null,
+          fee: customSell != null ? null : o.totalFeeAmount,
+          finishOrderTime: o.finishOrderTime,
+          buyerUserName: o.buyerUserName ?? '',
+        }
+      }),
+    [apiSellOrders, manualSellPrices],
   )
 
   // ── 汇总 ──
@@ -335,7 +396,7 @@ export default function MerchantTotalPage() {
 
   const sellTotalAmount = apiSellRows.reduce((s, r) => s + r.sellAmountFen, 0)
   function cost(row: SellRow) {
-    if (costError || costLoading) return undefined
+    if (costError || costLoading || sellPriceError || sellPriceLoading) return undefined
     return manualBuyPrices.get(row.key) ?? costs[row.key]?.price
   }
   function profit(row: SellRow) {
@@ -349,11 +410,38 @@ export default function MerchantTotalPage() {
   const manualTotalProfit = manualSellOrders.reduce((s, r) => s + fen(manualProfit(r) ?? 0), 0) / 100
   function costButton(r: SellRow) {
     if (costError || costLoading) return null
-    const n = cost(r)
+    const n = manualBuyPrices.get(r.key) ?? costs[r.key]?.price
     return (
       <Button size="small" type="link" onClick={() => editCost({ no: r.key, value: n ?? null })}>
         {n == null ? '补成本' : (manualBuyPrices.has(r.key) ? '手填 ' : '购入 ') + '¥' + n.toFixed(2)}
       </Button>
+    )
+  }
+  function sellPriceButton(r: SellRow) {
+    if (sellPriceError || sellPriceLoading) {
+      return <span style={{ color: '#52c41a', fontWeight: 500 }}>¥{fen2yuan(r.sellAmountFen)}</span>
+    }
+    const label = `${r.isSellPriceManual ? '手填 ' : ''}¥${fen2yuan(r.sellAmountFen)}`
+    const tip = r.isSellPriceManual
+      ? `平台原价 ¥${fen2yuan(r.originalSellAmountFen ?? r.sellAmountFen)}，按自定义出售价估算 1% 手续费，点击修改或清除`
+      : '点击自定义出售价'
+    return (
+      <Tooltip title={tip}>
+        <Button
+          size="small"
+          type="link"
+          style={{ paddingInline: 0, color: r.isSellPriceManual ? '#faad14' : '#52c41a', fontWeight: 500 }}
+          onClick={() =>
+            editSellPrice({
+              no: r.key,
+              originalFen: r.originalSellAmountFen ?? r.sellAmountFen,
+              value: r.sellAmountFen / 100,
+            })
+          }
+        >
+          {label}
+        </Button>
+      </Tooltip>
     )
   }
   const manualActions = (r: DbManualSellOrder) => (
@@ -369,7 +457,12 @@ export default function MerchantTotalPage() {
       </Popconfirm>
     </Space>
   )
-  const { buyColumns, sellColumns, manualColumns } = tradeColumns(profit, costButton, manualActions)
+  const { buyColumns, sellColumns, manualColumns } = tradeColumns(
+    profit,
+    costButton,
+    manualActions,
+    sellPriceButton,
+  )
   return (
     <div style={{ minHeight: '100vh', background: '#10161d', padding: 'clamp(12px, 3vw, 24px)' }}>
       {contextHolder}
@@ -394,9 +487,43 @@ export default function MerchantTotalPage() {
             手填成本加载失败，暂停计算收益。<Button onClick={loadManualPrices}>重试</Button>
           </div>
         )}
+        {sellPriceError && (
+          <div className="warn">
+            自定义出售价加载失败，暂停计算收益。<Button onClick={loadManualSellPrices}>重试</Button>
+          </div>
+        )}
         <p className="hint">
-          按实际成交手续费计算，未提供时按 1% 估算。未匹配成本的订单不计收益，点击成本可手工核对。
+          按实际成交手续费计算，未提供时按 1% 估算。点击出售价可自定义真实卖出价，点击成本可手工核对。
         </p>
+        <Modal
+          title="自定义出售价"
+          open={!!sellPriceEditor}
+          onCancel={() => editSellPrice(undefined)}
+          onOk={() => updateSellPrice()}
+          confirmLoading={savingSellPrice}
+          okText="保存"
+          cancelText="取消"
+        >
+          <p className="hint">
+            {sellPriceEditor?.no} · 平台原价 ¥{fen2yuan(sellPriceEditor?.originalFen ?? 0)}
+            <br />
+            保存后按自定义出售价估算 1% 手续费，清除后恢复平台成交价。
+          </p>
+          <InputNumber
+            prefix="¥"
+            min={0}
+            precision={2}
+            value={sellPriceEditor?.value}
+            onChange={(value) => editSellPrice((prev) => (prev ? { ...prev, value } : undefined))}
+            placeholder="实际出售价"
+            style={{ width: '100%', marginBottom: 12 }}
+          />
+          {sellPriceEditor?.no && manualSellPrices.has(sellPriceEditor.no) && (
+            <Popconfirm title="清除自定义出售价并恢复平台成交价？" onConfirm={() => updateSellPrice(true)}>
+              <Button danger>清除自定义出售价</Button>
+            </Popconfirm>
+          )}
+        </Modal>
         <Modal
           title="核对购入成本"
           open={!!costEditor}
@@ -509,7 +636,7 @@ export default function MerchantTotalPage() {
                         note={formatTs(r.finishOrderTime)}
                         value={<Money value={profit(r)} />}
                       >
-                        卖出 ¥{fen2yuan(r.sellAmountFen)} · 净到手 ¥{payout(r).toFixed(2)}
+                        卖出 {sellPriceButton(r)} · 净到手 ¥{payout(r).toFixed(2)}
                         <br />
                         磨损 {r.abrade || '未知'} · {r.buyerUserName}
                         <br />

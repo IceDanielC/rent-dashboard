@@ -77,10 +77,13 @@ body {
   padding: 18px;
   border-bottom: 2px solid transparent;
 }
-.nav a[aria-current],
-.nav a:hover {
+.nav a[aria-current='page'] {
   color: var(--mint);
   border-color: currentColor;
+}
+.nav a:not([aria-current='page']):hover {
+  color: var(--ink);
+  border-color: rgba(168, 183, 198, 0.35);
 }
 .logout {
   display: flex;
