@@ -116,11 +116,7 @@ export function PageToolbar({
           size="small"
           value={pageSize}
           style={{ width: 90 }}
-          options={[
-            { value: 20, label: '20 条/页' },
-            { value: 50, label: '50 条/页' },
-            { value: 100, label: '100 条/页' },
-          ]}
+          options={[{ value: 20, label: '20 条/页' }]}
           onChange={onPageSizeChange}
         />
         <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={onRefresh}>

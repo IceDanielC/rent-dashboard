@@ -2,6 +2,7 @@ import { allowed, denied } from '@/lib/access'
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
 import { getHeldRent } from '@/lib/held-rent'
+import { PlatformError } from '@/lib/platform'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, ...rent })
   } catch (e) {
     console.error('[records/rent-total]', e)
-    return NextResponse.json({ ok: false, error: '租金或出售记录查询失败' }, { status: 502 })
+    const message = e instanceof PlatformError ? e.message : '租金或出售记录查询失败'
+    return NextResponse.json({ ok: false, error: message }, { status: 502 })
   }
 }

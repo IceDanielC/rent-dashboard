@@ -4,9 +4,10 @@ export const dynamic = 'force-dynamic'
 import { getApiHeaders } from '@/lib/api-headers'
 import { getDb } from '@/lib/db'
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = TRADE_PAGE_SIZE
 
 import { decompressResponse, platformFetch } from '@/lib/platform'
+import { normalizeAssetId, TRADE_PAGE_SIZE } from '@/lib/sell-orders'
 
 interface OrderItem {
   orderNo?: string
@@ -18,6 +19,7 @@ interface OrderItem {
     commodityName?: string
     exteriorName?: string
     assetId?: string
+    assertId?: string
     abrade?: string | null
     iconUrl?: string
     typeName?: string
@@ -82,8 +84,9 @@ export async function POST(req: Request): Promise<Response> {
         if (!order.orderNo || seen.has(String(order.orderNo))) throw new Error('买单标识缺失或重复，请重试')
         seen.add(String(order.orderNo))
         const p = order.productDetail ?? {}
+        const assetId = normalizeAssetId(p)
         const result = insert.run({
-          asset_id: p.assetId ?? null,
+          asset_id: assetId,
           order_no: order.orderNo,
           commodity_name: p.commodityName ?? '',
           exterior_name: p.exteriorName ?? '',
@@ -98,7 +101,7 @@ export async function POST(req: Request): Promise<Response> {
           seller_user_name: order.sellerUserName ?? '',
         })
         if (result.changes > 0) added++
-        else if (p.assetId) fillId.run(p.assetId, order.orderNo)
+        else if (assetId) fillId.run(assetId, order.orderNo)
       }
 
       // 不足 PAGE_SIZE 说明已到最后一页

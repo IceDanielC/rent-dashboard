@@ -29,6 +29,7 @@ export default function TotalCommodityPage() {
   const { purchasePrices, avgRents, avgRents7, loading, loadMarket, failures, retry } = useMarket()
   const mobile = useMobile()
   const [inventoryError, setInventoryError] = useState('')
+  const [rentError, setRentError] = useState('')
   const [snapshot, setSnapshot] = useState('')
   const [search, setSearch] = useState('')
   const [rentTotals, setRentTotals] = useState<Map<number, HeldRent | null> | null>(null)
@@ -50,6 +51,7 @@ export default function TotalCommodityPage() {
       if (!data.ok) throw Error(data.error || '库存加载失败')
       setSnapshot(new Date().toLocaleString())
       setRentTotals(null)
+      setRentError('')
       void loadMarket(data.items.map((i) => ({ id: i.templateId, template: i.templateId })))
       setItems(data.items)
       setBuyPriceTotal(data.buyPriceTotal)
@@ -62,10 +64,13 @@ export default function TotalCommodityPage() {
         body: JSON.stringify({ names: data.items.map((item) => item.commodityName) }),
         signal,
       })
-        .then((res) => res.json())
+        .then(async (res) => {
+          const rent = await res.json().catch(() => null)
+          if (!res.ok || !rent?.ok) throw new Error(rent?.error || `HTTP ${res.status}`)
+          return rent
+        })
         .then((rent) => {
           if (signal.aborted) return
-          if (!rent.ok) throw new Error(rent.error)
           const totals = new Map<number, HeldRent | null>()
           for (const item of data.items) {
             const name = item.commodityName
@@ -83,8 +88,11 @@ export default function TotalCommodityPage() {
           }
           setRentTotals(totals)
         })
-        .catch(() => {
-          if (!signal.aborted) setRentTotals(new Map())
+        .catch((e) => {
+          if (!signal.aborted) {
+            setRentError((e as Error)?.message || '')
+            setRentTotals(new Map())
+          }
         })
     } catch (e) {
       if (!signal.aborted) {
@@ -418,7 +426,7 @@ export default function TotalCommodityPage() {
             )}
             {items.length > 0 && rentTotals?.size === 0 && (
               <p role="alert" className="warn">
-                卖单或租金查询失败，综合盈亏暂不可用，请刷新重试。
+                卖单或租金查询失败{rentError ? `：${rentError}` : ''}，综合盈亏暂不可用，请刷新重试。
               </p>
             )}
             <div className="bar">

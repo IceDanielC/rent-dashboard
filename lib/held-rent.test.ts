@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { calculateHeldRent, getHeldRent } from './held-rent'
-import { fetchSales } from './sell-orders'
+import { fetchSales, fetchSellPage, normalizeAssetId, refreshSales, TRADE_PAGE_SIZE } from './sell-orders'
 import { getDb } from './db'
 
 const name = '裹手（★） | 森林色调 (略有磨损)'
@@ -106,4 +106,52 @@ test('资产仅分配给单一持有时间段，零磨损不跨款', () => {
   )
   assert.equal(zero.totals['熊刀'], 80)
   assert.equal(zero.balance.pending, 20)
+})
+
+test('出售分页限制为 20、兼容 total=null 与 assertId、遇到 429 退避重试', async () => {
+  const original = globalThis.fetch
+  const requestedPageSizes: number[] = []
+  let attempts = 0
+  const baseOrder = (i: number) => ({
+    orderNo: `sale-${i}`,
+    finishOrderTime: Date.parse('2026-07-01T04:00:00Z'),
+    productDetail: { commodityName: name, abrade: '0.13', assertId: `real-${i}` },
+  })
+  try {
+    globalThis.fetch = async (_, init) => {
+      const { pageIndex, pageSize } = JSON.parse(String(init?.body))
+      requestedPageSizes.push(pageSize)
+      attempts++
+      if (attempts === 2) return new Response('Too Many Requests', { status: 429 })
+      const orderList =
+        pageIndex === 1 ? Array.from({ length: TRADE_PAGE_SIZE }, (_, i) => baseOrder(i)) : [baseOrder(99)]
+      return Response.json({ code: 0, data: { total: null, orderList } })
+    }
+    const rows = await fetchSales(new AbortController().signal, undefined, { delayMs: 0, retryBaseMs: 1 })
+    assert.equal(rows.length, TRADE_PAGE_SIZE + 1)
+    assert.deepEqual(new Set(requestedPageSizes), new Set([20]))
+    assert.equal(attempts, 3)
+
+    // 确认 oversized pageSize 会被钳制到 20，且 code=0 + orderList=null 报错清晰
+    let seenSize = 0
+    globalThis.fetch = async (_, init) => {
+      seenSize = JSON.parse(String(init?.body)).pageSize
+      return Response.json({ code: 0, data: { total: null, orderList: null } })
+    }
+    await assert.rejects(fetchSellPage(1, 100), /出售订单列表异常（pageSize=20）/)
+    assert.equal(seenSize, 20)
+
+    // 确认 assertId 正确入库到 platform_sales.asset_id
+    assert.equal(normalizeAssetId({ assertId: 'abc' }), 'abc')
+    assert.equal(normalizeAssetId({ assetId: 'primary', assertId: 'fallback' }), 'primary')
+    const db = getDb()
+    globalThis.fetch = async () => Response.json({ code: 0, data: { total: null, orderList: [baseOrder(7)] } })
+    await refreshSales(db, new AbortController().signal)
+    const saved = db.prepare("SELECT asset_id FROM platform_sales WHERE order_no='sale-7'").get() as {
+      asset_id: string | null
+    }
+    assert.equal(saved.asset_id, 'real-7')
+  } finally {
+    globalThis.fetch = original
+  }
 })

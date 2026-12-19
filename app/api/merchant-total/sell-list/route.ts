@@ -3,15 +3,15 @@ import { NextRequest, NextResponse } from 'next/server'
 export const dynamic = 'force-dynamic'
 import { getDb } from '@/lib/db'
 import { matchedCosts } from '@/lib/costs'
-import { refreshSales, fetchSellPage } from '@/lib/sell-orders'
+import { refreshSales, fetchSellPage, TRADE_PAGE_SIZE } from '@/lib/sell-orders'
 
 export async function POST(req: NextRequest) {
   if (!allowed(req.headers)) return denied()
 
   try {
     const body = await req.json().catch(() => ({}))
-    const pageIndex = Number(body.pageIndex) || 1
-    const pageSize = Number(body.pageSize) || 20
+    const pageIndex = Math.max(1, Math.trunc(Number(body.pageIndex) || 1))
+    const pageSize = Math.min(TRADE_PAGE_SIZE, Math.max(1, Math.trunc(Number(body.pageSize) || TRADE_PAGE_SIZE)))
 
     const db = getDb()
     await refreshSales(db, req.signal)

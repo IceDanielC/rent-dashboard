@@ -4,14 +4,15 @@ export const dynamic = 'force-dynamic'
 import { getApiHeaders } from '@/lib/api-headers'
 
 import { decompressResponse, platformFetch } from '@/lib/platform'
+import { TRADE_PAGE_SIZE } from '@/lib/sell-orders'
 
 export async function POST(req: NextRequest) {
   if (!allowed(req.headers)) return denied()
 
   try {
     const body = await req.json().catch(() => ({}))
-    const pageIndex = Number(body.pageIndex) || 1
-    const pageSize = Number(body.pageSize) || 20
+    const pageIndex = Math.max(1, Math.trunc(Number(body.pageIndex) || 1))
+    const pageSize = Math.min(TRADE_PAGE_SIZE, Math.max(1, Math.trunc(Number(body.pageSize) || TRADE_PAGE_SIZE)))
 
     const headers = getApiHeaders()
 
@@ -34,12 +35,18 @@ export async function POST(req: NextRequest) {
       code: number
       data?: {
         total?: number | null
-        orderList?: unknown[]
+        orderList?: unknown[] | null
       }
     }
 
     if (json.code !== 0) {
       return NextResponse.json({ ok: false, error: `code=${json.code}` }, { status: 502 })
+    }
+    if (
+      !Array.isArray(json.data?.orderList) &&
+      !(json.data?.total != null && Number(json.data.total) === 0 && json.data.orderList == null)
+    ) {
+      return NextResponse.json({ ok: false, error: `购买订单列表异常（pageSize=${pageSize}）` }, { status: 502 })
     }
 
     const orderList = json.data?.orderList ?? []
